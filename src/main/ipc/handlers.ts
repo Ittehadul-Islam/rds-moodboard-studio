@@ -10,6 +10,7 @@ import { writeConfig } from '../storage/dataFolder'
 import { nowIso } from '../db/util'
 import * as assets from '../db/repos/assets'
 import * as palettes from '../db/repos/palettes'
+import * as brand from '../db/repos/brand'
 import { deleteAsset, importProcessed, readImageFile, replaceImage, scanFolder } from '../library/store'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -19,7 +20,7 @@ type Handlers = { [C in Channel]?: (...args: Parameters<IpcContract[C]>) => Retu
 
 const WRITE_PREFIXES = ['projects:create', 'projects:update', 'projects:duplicate', 'projects:archive', 'spaces:create', 'spaces:update',
   'boards:create', 'boards:save', 'boards:duplicate', 'boards:recover', 'versions:create', 'versions:restore', 'trash:',
-  'assets:import', 'assets:update', 'assets:replace', 'assets:delete', 'assets:markUsed', 'palettes:save', 'palettes:delete']
+  'assets:import', 'assets:update', 'assets:replace', 'assets:delete', 'assets:markUsed', 'palettes:save', 'palettes:delete', 'brand:save']
 
 export function isWriteChannel(ch: string): boolean {
   return WRITE_PREFIXES.some((p) => ch.startsWith(p))
@@ -51,7 +52,7 @@ export function createHandlers(ctx: AppContext): Handlers {
     'boards:list': (sid) => boards.listBoards(db(), sid),
     'boards:listProject': (pid) => boards.listProjectBoards(db(), pid),
     'boards:get': (id) => boards.getBoard(db(), id),
-    'boards:create': (input) => boards.createBoard(db(), input),
+    'boards:create': (input) => boards.createBoard(db(), input.sceneJson ? input : { ...input, sceneJson: JSON.stringify(brand.initialScene(db(), input)) }),
     'boards:save': (id, patch) => {
       const meta = boards.saveBoard(db(), id, patch)
       if (patch.sceneJson !== undefined) clearJournal(ctx.paths.recovery, id)
@@ -97,6 +98,8 @@ export function createHandlers(ctx: AppContext): Handlers {
 
     'palettes:list': () => palettes.listPalettes(db()),
     'palettes:save': (p) => palettes.savePalette(db(), p),
-    'palettes:delete': (id) => palettes.deletePalette(db(), id)
+    'palettes:delete': (id) => palettes.deletePalette(db(), id),
+    'brand:get': () => brand.getBrandKit(db()),
+    'brand:save': (kit) => brand.saveBrandKit(db(), kit)
   }
 }

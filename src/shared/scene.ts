@@ -32,7 +32,9 @@ const LabelSchema = z.object({
   fontFamily: z.string().default('Montserrat'),
   fontSize: z.number().default(3.2), // mm
   color: z.string().default('#3b3530'),
-  uppercase: z.boolean().default(true)
+  uppercase: z.boolean().default(true),
+  /** label box width in mm, centred under the item; null = automatic (see labelWidth) */
+  width: z.number().nullable().default(null)
 })
 export type ItemLabel = z.infer<typeof LabelSchema>
 
@@ -91,7 +93,8 @@ export const SwatchElementSchema = z.object({
   color: z.string(),
   shape: z.enum(['circle', 'rect']).default('circle'),
   showHex: z.boolean().default(true),
-  colorName: z.string().default('')
+  colorName: z.string().default(''),
+  showName: z.boolean().default(true)
 })
 export const OrnamentElementSchema = z.object({
   ...Base,

@@ -31,3 +31,11 @@
 - Colour palette tools: HEX/RGB input, eyedropper, extract from image, 16 theme presets, saved custom palettes, HEX label toggle.
 - Lighting colour-temperature tag and warm-glow preview on canvas.
 - DB migration v2 (asset attributes, preview rendition, FTS search index).
+
+### M4 — Templates, themes, branding
+- Six original layout templates with auto-arrange into typed slots: Art Deco Collage, Elegant Classic, Modern Natural, Minimal Grid, Japandi Split, Hero + Strip (portrait and landscape).
+- Picking a design theme opens a suggestion dialog: palette, fonts, page background, template and library suggestions — each can be switched off; one Undo reverts it.
+- "Fill empty slots from library" picks theme-appropriate items (sofa, accent chair, lighting, materials from the theme's hints).
+- Office Brand Kit in Settings: logo upload (PNG/JPG/SVG), 6 position presets, width, office name, title block fields, footer, watermark, brand font/accent; applied to new boards by default.
+- Title block editor in page properties stays in sync with the branding text; apply / re-apply / remove brand kit; re-applied on orientation change.
+- Item labels in template slots use the slot width so long names stay readable.

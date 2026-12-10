@@ -18,7 +18,7 @@ function sceneWithAssets(...ids: string[]): string {
     id: `e${i}`, name: `Item ${i}`, segment: 'furniture', kind: 'image', assetId, x: 0, y: 0, w: 10, h: 10, rotation: 0, opacity: 1,
     locked: false, hidden: false, groupId: null, shadow: null, mask: 'none', radius: 0, crop: null,
     meta: { code: '', supplier: '', finish: '', notes: '', category: '', colorTemp: '' },
-    label: { visible: false, fontFamily: 'Montserrat', fontSize: 3, color: '#000', uppercase: true }, glow: false
+    label: { visible: false, fontFamily: 'Montserrat', fontSize: 3, color: '#000', uppercase: true, width: null }, glow: false
   }))
   return JSON.stringify(s)
 }

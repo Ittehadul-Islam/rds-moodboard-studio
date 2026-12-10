@@ -12,6 +12,9 @@ import { Button } from '@renderer/components/ui/button'
 import { Switch, Tip } from '@renderer/components/ui/misc'
 import { ColorField, NumField, Row, Section, Seg, SliderField } from './fields'
 import { useState } from 'react'
+import { TitleBlockSection } from '@renderer/features/brand/TitleBlockSection'
+import { applyBrandToBoard } from '@renderer/features/brand/brandStore'
+import { isBrandElement } from '@shared/brand'
 
 const DEFAULT_SHADOW: Shadow = { enabled: true, blur: 6, offsetX: 1.5, offsetY: 2.5, opacity: 0.25, color: '#000000' }
 
@@ -30,13 +33,14 @@ function PageProps(): React.JSX.Element {
   return (
     <>
       <Section title="Page · A3">
-        <Row label="Orientation"><Seg value={scene.orientation} onChange={setOrientation} options={[{ v: 'portrait', label: 'Portrait' }, { v: 'landscape', label: 'Landscape' }]} /></Row>
+        <Row label="Orientation"><Seg value={scene.orientation} onChange={(o) => { setOrientation(o); if (useBoard.getState().scene.elements.some(isBrandElement)) void applyBrandToBoard() }} options={[{ v: 'portrait', label: 'Portrait' }, { v: 'landscape', label: 'Landscape' }]} /></Row>
         <Row label="Background"><ColorField value={scene.background} onChange={setBackground} testId="page-bg" /></Row>
       </Section>
       <Section title="Guides">
         <Switch checked={showGrid} onChange={(v) => set({ showGrid: v })} label="Show grid (10 mm) and snap to 5 mm" />
         <Switch checked={snapEnabled} onChange={(v) => set({ snapEnabled: v })} label="Smart guides & snapping" />
       </Section>
+      <TitleBlockSection />
       <div className="px-4 py-6 text-[12px] leading-relaxed text-ink-3">Select an element to edit it. Drag items from the left panel onto the page, or use a template.</div>
     </>
   )

@@ -1,7 +1,7 @@
 import type { ThemeName } from '@shared/types'
-import { useBoard } from '@renderer/stores/boardStore'
+import { useThemeDialog } from '@renderer/features/templates/ThemeDialog'
 
-/** Theme picking is extended in M4 (auto-suggest palette, fonts, template, materials). */
+/** Picking a theme opens the suggestion dialog (palette, fonts, background, template, materials — each optional). */
 export const themeHooks = {
-  pick: (name: ThemeName): void => { useBoard.getState().commit('Theme', (d) => { d.title.style = name }) }
+  pick: (name: ThemeName): void => { useThemeDialog.getState().open(name) }
 }

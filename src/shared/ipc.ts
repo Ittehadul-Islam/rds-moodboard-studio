@@ -1,3 +1,4 @@
+import type { BrandKit } from './brand'
 import type {
   Board, BoardInput, BoardMeta, BoardStatus, BoardVersion, HistoryEntry, Project, ProjectFilter, ProjectInput,
   ProjectSummary, Space, SpaceInput, TrashItem
@@ -80,6 +81,8 @@ export interface IpcContract {
   'palettes:list': () => Palette[]
   'palettes:save': (p: { id?: string; name: string; colors: string[]; theme?: string }) => Palette
   'palettes:delete': (id: string) => void
+  'brand:get': () => BrandKit
+  'brand:save': (kit: BrandKit) => BrandKit
 }
 
 export type Channel = keyof IpcContract

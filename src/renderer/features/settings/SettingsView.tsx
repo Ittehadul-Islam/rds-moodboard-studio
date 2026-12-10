@@ -7,6 +7,7 @@ import { useUi } from '@renderer/stores/uiStore'
 import { toast } from '@renderer/components/ui/toast'
 import { confirmDialog } from '@renderer/components/ui/confirm'
 import type { ReactNode } from 'react'
+import { BrandKitSection } from '@renderer/features/brand/BrandKitSection'
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }): React.JSX.Element {
   return (
@@ -41,6 +42,9 @@ export function SettingsView(): React.JSX.Element {
             <Button variant="ghost" onClick={() => void change(false)}>Open existing data folder…</Button>
           </div>
           {info.readOnly && <p className="mt-3 text-danger">Read-only: open on {info.lockHeldBy}.</p>}
+        </Section>
+        <Section title="Brand kit" hint="Your office logo, title block, footer and watermark. Applied to new moodboards by default; re-apply on any board from its page properties.">
+          <BrandKitSection />
         </Section>
         <Section title="Appearance">
           <Label>Theme</Label>

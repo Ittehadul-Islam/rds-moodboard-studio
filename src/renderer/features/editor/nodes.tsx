@@ -1,3 +1,4 @@
+import { labelWidth, swatchFont } from '@shared/elements'
 import { memo } from 'react'
 import { Circle, Ellipse, Group, Image as KImage, Line, Path, Rect, Text } from 'react-konva'
 import type Konva from 'konva'
@@ -70,7 +71,7 @@ function ImageNode({ el }: { el: ImageElement }): React.JSX.Element {
         </Group>
       ) : null}
       {el.label.visible ? (
-        <Text y={el.h + 1.4} width={el.w} align="center" listening={false} text={el.label.uppercase ? el.name.toUpperCase() : el.name}
+        <Text y={el.h + 1.4} x={(el.w - labelWidth(el.w, el.label.width)) / 2} width={labelWidth(el.w, el.label.width)} align="center" listening={false} text={el.label.uppercase ? el.name.toUpperCase() : el.name}
           fontSize={el.label.fontSize} fill={el.label.color} fontFamily={withFallback(el.label.fontFamily)} letterSpacing={el.label.fontSize * 0.08} wrap="word" ellipsis />
       ) : null}
     </>
@@ -91,13 +92,13 @@ function ShapeNode({ el }: { el: ShapeElement }): React.JSX.Element {
 }
 
 function SwatchNode({ el }: { el: SwatchElement }): React.JSX.Element {
-  const label = [el.colorName, el.showHex ? el.color.toUpperCase() : ''].filter(Boolean).join('\n')
+  const label = [el.showName ? el.colorName : '', el.showHex ? el.color.toUpperCase() : ''].filter(Boolean).join('\n')
   return (
     <>
       {el.shape === 'circle'
         ? <Ellipse x={el.w / 2} y={el.h / 2} radiusX={el.w / 2} radiusY={el.h / 2} fill={el.color} stroke="#00000018" strokeWidth={0.25} {...shadowProps(el)} />
         : <Rect width={el.w} height={el.h} fill={el.color} stroke="#00000018" strokeWidth={0.25} {...shadowProps(el)} />}
-      {label ? <Text y={el.h + 1.6} x={-4} width={el.w + 8} align="center" text={label} fontSize={2.5} lineHeight={1.35} letterSpacing={0.15} fill="#4a4038" fontFamily="Montserrat" listening={false} /> : null}
+      {label ? <Text y={el.h + 1.6} x={-4} width={el.w + 8} align="center" text={label} fontSize={swatchFont(el.w)} lineHeight={1.35} letterSpacing={0.15} fill="#4a4038" fontFamily="Montserrat" listening={false} /> : null}
     </>
   )
 }

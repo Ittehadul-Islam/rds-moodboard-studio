@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Home, Lamp, Layers, Palette as PaletteIcon, Sofa, Sparkles, Type, Image as ImageIcon, Flower2, BadgeCheck, Paintbrush } from 'lucide-react'
+import { ChevronDown, ChevronRight, Home, Lamp, Layers, Palette as PaletteIcon, Sofa, Sparkles, Type, Image as ImageIcon, Flower2, BadgeCheck, Paintbrush, LayoutTemplate } from 'lucide-react'
 import type { Segment } from '@shared/scene'
 import { LIBRARY } from '@shared/taxonomy'
 import { ROOM_TYPES, THEMES } from '@shared/types'
@@ -11,6 +11,8 @@ import { PalettePanel } from './PalettePanel'
 import { usePicker } from './AssetPicker'
 import { useLibraryEvents } from './libraryEvents'
 import { themeHooks } from './themeHooks'
+import { TemplatePanel } from '@renderer/features/templates/TemplatePanel'
+import { ThemeDialog } from '@renderer/features/templates/ThemeDialog'
 
 function Section({ title, icon, children, defaultOpen = false, testId }: { title: string; icon: ReactNode; children: ReactNode; defaultOpen?: boolean; testId?: string }): React.JSX.Element {
   const [open, setOpen] = useState(defaultOpen)
@@ -67,7 +69,9 @@ export function LibrarySidebar(): React.JSX.Element {
       </Section>
       <Section title="Design theme" icon={<Paintbrush />} testId="sec-theme">
         <Chips values={THEMES} current={title.style ?? ''} testPrefix="theme" onPick={(v) => themeHooks.pick(v)} />
+        <ThemeDialog />
       </Section>
+      <Section title="Layout template" icon={<LayoutTemplate />} testId="sec-template"><TemplatePanel /></Section>
       <Section title="Colour palette" icon={<PaletteIcon />} testId="sec-palette"><PalettePanel /></Section>
       <Section title="Materials" icon={<Layers />} defaultOpen testId="sec-materials"><CategoryList segment="materials" /></Section>
       <Section title="Furniture" icon={<Sofa />} testId="sec-furniture"><CategoryList segment="furniture" /></Section>

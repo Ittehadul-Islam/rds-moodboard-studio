@@ -11,7 +11,17 @@ export async function boardState<T>(page: Page, f: string): Promise<T> {
   }, f)
 }
 
-export async function createProjectWithBoard(page: Page, name = 'E2E Project'): Promise<void> {
+/** Turn the default brand kit off so older specs see a bare page (M4 tests branding explicitly). */
+export async function disableDefaultBranding(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const rds = (window as unknown as { rds: { invoke: (c: string, ...a: unknown[]) => Promise<Record<string, unknown>> } }).rds
+    const kit = await rds.invoke('brand:get')
+    await rds.invoke('brand:save', { ...kit, applyByDefault: false })
+  })
+}
+
+export async function createProjectWithBoard(page: Page, name = 'E2E Project', opts: { branding?: boolean } = {}): Promise<void> {
+  if (!opts.branding) await disableDefaultBranding(page)
   await page.getByTestId('new-project').click()
   await page.getByTestId('project-name').fill(name)
   await page.getByTestId('project-save').click()
