@@ -1,4 +1,6 @@
+import { removeBackgroundBytes, useImportPrefs } from '@renderer/lib/bgRemoveClient'
 import type { Asset, ImportResult, ImportTarget, ProcessedImage } from '@shared/library'
+import { assetUrl } from '@shared/library'
 import { isImageFile } from '@shared/folderMapper'
 import { api } from '@renderer/lib/api'
 import { processImage } from '@renderer/lib/imageProcess'
@@ -28,8 +30,12 @@ async function processMany(sources: { name: string; load: () => Promise<{ bytes:
   const runOne = async (): Promise<void> => {
     for (let s = queue.shift(); s; s = queue.shift()) {
       try {
-        const { bytes, mime } = await s.load()
-        const { palette: _p, ...img } = await processImage(bytes, s.name, mime)
+        let { bytes, mime } = await s.load()
+        let name = s.name
+        if (useImportPrefs.getState().removeBg && (mime === 'image/jpeg' || /\.jpe?g$/i.test(name))) {
+          try { bytes = (await removeBackgroundBytes(bytes, 'image/jpeg')).png; mime = 'image/png'; name = name.replace(/\.jpe?g$/i, '') + '.png' } catch { /* no plain backdrop → keep the photo as is */ }
+        }
+        const { palette: _p, ...img } = await processImage(bytes, name, mime)
         ok.push(img)
       } catch (e) { failed.push({ fileName: s.name, error: (e as Error).message }) }
       onProgress?.(++done, sources.length)
@@ -86,6 +92,19 @@ export async function importDataTransfer(dt: DataTransfer, target: ImportTarget)
   const b = mem.length ? await importBlobs(mem, target) : null
   if (a && b) return { assets: [...a.assets, ...b.assets], result: { created: [...a.result.created, ...b.result.created], duplicates: [...a.result.duplicates, ...b.result.duplicates], failed: [...a.result.failed, ...b.result.failed] } }
   return a ?? b
+}
+
+/** Strip the plain backdrop of a library image (replaces it everywhere it is used). */
+export async function removeAssetBackground(a: Asset): Promise<Asset | null> {
+  try {
+    const bytes = new Uint8Array(await (await fetch(assetUrl(a))).arrayBuffer())
+    const { png, removed } = await removeBackgroundBytes(bytes, a.mime)
+    const { palette: _p, ...img } = await processImage(png, `${a.name}.png`, 'image/png')
+    const next = await api('assets:replace', a.id, img)
+    useAssets.getState().put([next]); useLibraryEvents.getState().bump()
+    toast.success('Background removed', `${Math.round(removed * 100)}% of the image is now transparent.`)
+    return next
+  } catch (e) { toast.error('Could not remove background', (e as Error).message); return null }
 }
 
 export async function replaceAssetImage(id: string, path: string): Promise<Asset | null> {

@@ -8,6 +8,7 @@ import { toast } from '@renderer/components/ui/toast'
 import { confirmDialog } from '@renderer/components/ui/confirm'
 import type { ReactNode } from 'react'
 import { BrandKitSection } from '@renderer/features/brand/BrandKitSection'
+import { useTour } from '@renderer/features/onboarding/OnboardingTour'
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }): React.JSX.Element {
   return (
@@ -54,6 +55,7 @@ export function SettingsView(): React.JSX.Element {
             setDark(theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches))
           }}><option value="system">Follow Windows</option><option value="light">Light</option><option value="dark">Dark</option></Select>
         </Section>
+        <Section title="Getting started"><Button data-testid="replay-tour" onClick={() => useTour.getState().start()}>Show the welcome tour again</Button></Section>
         <Section title="About"><div className="text-ink-2">RDS Moodboard Studio v{info.version} · fully offline · open-source components (see licences in README).</div></Section>
       </main>
     </div>

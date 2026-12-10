@@ -6,7 +6,8 @@ import { findSegment } from '@shared/taxonomy'
 import { api } from '@renderer/lib/api'
 import { Button } from '@renderer/components/ui/button'
 import { Input, Select } from '@renderer/components/ui/input'
-import { Tip } from '@renderer/components/ui/misc'
+import { Switch, Tip } from '@renderer/components/ui/misc'
+import { useImportPrefs } from '@renderer/lib/bgRemoveClient'
 import { cn } from '@renderer/lib/utils'
 import { AssetGrid, useAssetQuery } from './AssetGrid'
 import { importDataTransfer, importPaths, importBlobs } from './importer'
@@ -24,6 +25,8 @@ export const usePicker = create<{ target: PickerTarget | null; open: (t: PickerT
  */
 export function AssetPicker({ onPick }: { onPick: (assets: Asset[]) => void }): React.JSX.Element | null {
   const { target, close } = usePicker()
+  const removeBg = useImportPrefs((s) => s.removeBg)
+  const setRemoveBg = useImportPrefs((s) => s.set)
   const seg = target ? findSegment(target.segment) : undefined
   const [category, setCategory] = useState('')
   const [sub, setSub] = useState('')
@@ -75,6 +78,7 @@ export function AssetPicker({ onPick }: { onPick: (assets: Asset[]) => void }): 
         </div>
         <Tip label="Import images (PNG, JPG, WEBP, SVG) — or drag files here, or paste with Ctrl+V"><Button variant="brass" size="sm" data-testid="picker-import" onClick={() => void importFiles()}><Plus />Import</Button></Tip>
         <Tip label="Import a whole folder into this category"><Button size="sm" onClick={() => void importFolder()} data-testid="picker-import-folder"><FolderPlus />Folder</Button></Tip>
+        <Tip label="When importing JPG product photos, make a plain white/grey backdrop transparent (offline)"><span><Switch checked={removeBg} onChange={setRemoveBg} label="Remove bg" /></span></Tip>
         <Button size="iconSm" variant="ghost" aria-label="Close" onClick={close}><X /></Button>
       </div>
       {seg.categories.length > 1 && (

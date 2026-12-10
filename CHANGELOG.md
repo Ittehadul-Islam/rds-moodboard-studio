@@ -53,3 +53,12 @@
 - Project backup/share as one `.rdsmood` file (boards, versions, images); import from the dashboard, as a copy if the project already exists.
 - Library export/import as `.rdslib` (imported items, saved palettes, brand kit), duplicates skipped by file hash.
 - Double-click a `.rdsmood` / `.rdslib` in Explorer to import it.
+
+### M7 — Polish, onboarding, QA, installer
+- First-launch onboarding tour (6 steps, spotlight), replayable from Settings.
+- Offline background removal for product photos (import switch, or "Remove background" on any item).
+- Fully offline guarantee: non-local requests are blocked and logged; spellcheck downloads disabled.
+- Editor performance: per-element bitmap caching and precomputed snapping; 80-item board drags at 55 fps.
+- Installer installs the bundled fonts per user; fonts ship in `resources/fonts` for the portable build.
+- Tests: 2,000-item search, robustness (corrupt scene, long Bangla names, read-only), onboarding, missing image + Bangla export, zero-network E2E.
+- README (install, usage, library import guide), TEST_REPORT.md, licence audit (no GPL/AGPL).

@@ -1,12 +1,13 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Layer, Line, Rect, Stage, Transformer } from 'react-konva'
 import type Konva from 'konva'
+import { create } from 'zustand'
 import type { BoardElement } from '@shared/scene'
 import { pageSizeMm } from '@shared/units'
 import { rotatedBounds, snap, type Guide, type Rect as R } from '@shared/geometry'
 import { useBoard } from '@renderer/stores/boardStore'
 import { BASE_PX_PER_MM, useView } from '@renderer/stores/viewStore'
-import { ElementNode, type NodeHandlers } from './nodes'
+import { CacheCtx, ElementNode, type NodeHandlers } from './nodes'
 import { TextEditorOverlay } from './TextEditorOverlay'
 
 export interface CanvasHandle {
@@ -20,13 +21,23 @@ export interface CanvasHandle {
 
 const SNAP_PX = 6
 
+/** Smart guides live in their own tiny store so a drag never re-renders the canvas tree. */
+const useGuides = create<{ guides: Guide[]; set: (g: Guide[]) => void }>((set, get) => ({
+  guides: [],
+  set: (g) => { const cur = get().guides; if (g.length === cur.length && g.every((x, i) => x.pos === cur[i]!.pos && x.orientation === cur[i]!.orientation && x.from === cur[i]!.from && x.to === cur[i]!.to)) return; set({ guides: g }) }
+}))
+function Guides(): React.JSX.Element {
+  const guides = useGuides((s) => s.guides)
+  return <>{guides.map((g, i) => <Line key={`g${i}`} listening={false} stroke="#e0457b" strokeWidth={1} strokeScaleEnabled={false} dash={[4, 3]}
+    points={g.orientation === 'v' ? [g.pos, g.from - 4, g.pos, g.to + 4] : [g.from - 4, g.pos, g.to + 4, g.pos]} />)}</>
+}
+
 export const CanvasView = forwardRef<CanvasHandle, { onContextMenuTarget?: () => void }>(function CanvasView(_props, ref) {
   const wrap = useRef<HTMLDivElement>(null)
   const stageRef = useRef<Konva.Stage>(null)
   const trRef = useRef<Konva.Transformer>(null)
   const uiLayer = useRef<Konva.Layer>(null)
   const [size, setSize] = useState({ w: 800, h: 600 })
-  const [guides, setGuides] = useState<Guide[]>([])
   const [marquee, setMarquee] = useState<R | null>(null)
   const marqueeStart = useRef<{ x: number; y: number } | null>(null)
 
@@ -34,6 +45,9 @@ export const CanvasView = forwardRef<CanvasHandle, { onContextMenuTarget?: () =>
   const selection = useBoard((s) => s.selection)
   const { zoom, panX, panY, showGrid, editingTextId } = useView()
   const k = BASE_PX_PER_MM * zoom
+  // re-rasterise element caches only once zooming settles
+  const [cacheRatio, setCacheRatio] = useState(0)
+  useEffect(() => { const t = window.setTimeout(() => setCacheRatio(k * (window.devicePixelRatio || 1)), 250); return () => window.clearTimeout(t) }, [k])
   const page = pageSizeMm(scene.orientation)
 
   // ---- sizing / fit ----
@@ -106,6 +120,7 @@ export const CanvasView = forwardRef<CanvasHandle, { onContextMenuTarget?: () =>
 
   // ---- element handlers ----
   const dragOrigin = useRef<Map<string, { x: number; y: number }>>(new Map())
+  const dragCtx = useRef<{ moving: { el: BoardElement; node: Konva.Node | undefined }[]; targets: { x: number; y: number; w: number; h: number }[] } | null>(null)
   const handlers: NodeHandlers = useMemo(() => ({
     onMouseDown: (e, el) => {
       if (e.evt.button === 2) { if (!useBoard.getState().selection.includes(el.id)) useBoard.getState().select([el.id]); return }
@@ -114,29 +129,28 @@ export const CanvasView = forwardRef<CanvasHandle, { onContextMenuTarget?: () =>
       else if (!st.selection.includes(el.id)) st.select([el.id])
     },
     onDblClick: (_e, el) => { if (el.kind === 'text' && !el.locked) useView.getState().set({ editingTextId: el.id }) },
-    onDragStart: () => {
-      const st = stageRef.current!; dragOrigin.current.clear()
+    onDragStart: (_e, el) => {
+      dragOrigin.current.clear()
       for (const n of trRef.current?.nodes() ?? []) dragOrigin.current.set(n.id(), { x: n.x(), y: n.y() })
-      void st
+      // snapping targets and moving nodes are fixed for the whole drag → computed once, not on every mouse move
+      const sc = useBoard.getState().scene
+      const sel = new Set([...useBoard.getState().selection, el.id])
+      const moving = sc.elements.filter((x) => sel.has(x.id)).map((x) => ({ el: x, node: stageRef.current!.findOne(`#${x.id}`) }))
+      dragCtx.current = { moving, targets: [{ x: 0, y: 0, ...pageSizeMm(sc.orientation) }, ...sc.elements.filter((x) => !sel.has(x.id) && !x.hidden).map(rotatedBounds)] }
     },
-    onDragMove: (e, el) => {
-      if (!useView.getState().snapEnabled) return setGuides([])
-      const sel = new Set(useBoard.getState().selection)
+    onDragMove: (e) => {
+      if (!useView.getState().snapEnabled || !dragCtx.current) return useGuides.getState().set([])
       const node = e.target
-      const moving = useBoard.getState().scene.elements.filter((x) => sel.has(x.id) || x.id === el.id).map((x) => {
-        const n = stageRef.current!.findOne(`#${x.id}`); return { ...x, x: n?.x() ?? x.x, y: n?.y() ?? x.y }
-      })
-      const bx = moving.map(rotatedBounds)
+      const bx = dragCtx.current.moving.map(({ el: x, node: n }) => rotatedBounds({ ...x, x: n?.x() ?? x.x, y: n?.y() ?? x.y }))
       const box = { x: Math.min(...bx.map((b) => b.x)), y: Math.min(...bx.map((b) => b.y)), w: 0, h: 0 }
       box.w = Math.max(...bx.map((b) => b.x + b.w)) - box.x; box.h = Math.max(...bx.map((b) => b.y + b.h)) - box.y
-      const pg = { x: 0, y: 0, ...pageSizeMm(useBoard.getState().scene.orientation) }
-      const targets = [pg, ...useBoard.getState().scene.elements.filter((x) => !sel.has(x.id) && x.id !== el.id && !x.hidden).map(rotatedBounds)]
-      const r = snap(box, targets, SNAP_PX / (BASE_PX_PER_MM * useView.getState().zoom), useView.getState().showGrid ? 5 : 0)
+      const r = snap(box, dragCtx.current.targets, SNAP_PX / (BASE_PX_PER_MM * useView.getState().zoom), useView.getState().showGrid ? 5 : 0)
       if (r.dx || r.dy) node.position({ x: node.x() + r.dx, y: node.y() + r.dy })
-      setGuides(r.guides)
+      useGuides.getState().set(r.guides)
     },
     onDragEnd: (_e, el) => {
-      setGuides([])
+      dragCtx.current = null
+      useGuides.getState().set([])
       const st = useBoard.getState()
       const ids = new Set([...(trRef.current?.nodes().map((n) => n.id()) ?? []), el.id])
       const patches = [...ids].map((id) => { const n = stageRef.current!.findOne(`#${id}`)!; return { id, patch: { x: n.x(), y: n.y() } } })
@@ -189,12 +203,13 @@ export const CanvasView = forwardRef<CanvasHandle, { onContextMenuTarget?: () =>
         </Layer>
         <Layer x={panX} y={panY} scaleX={k} scaleY={k} clipX={0} clipY={0} clipWidth={page.w} clipHeight={page.h} name="content">
           <Rect name="page" width={page.w} height={page.h} fill="transparent" />
-          {scene.elements.map((el) => <ElementNode key={el.id} el={el} draggable={!el.locked && editingTextId !== el.id} h={handlers} />)}
+          <CacheCtx.Provider value={cacheRatio}>
+            {scene.elements.map((el) => <ElementNode key={el.id} el={el} draggable={!el.locked && editingTextId !== el.id} h={handlers} />)}
+          </CacheCtx.Provider>
         </Layer>
         <Layer ref={uiLayer} x={panX} y={panY} scaleX={k} scaleY={k}>
           {gridLines.map((p, i) => <Line key={i} points={p} stroke="#a8834f" opacity={0.25} strokeWidth={1} strokeScaleEnabled={false} listening={false} />)}
-          {guides.map((g, i) => <Line key={`g${i}`} listening={false} stroke="#e0457b" strokeWidth={1} strokeScaleEnabled={false} dash={[4, 3]}
-            points={g.orientation === 'v' ? [g.pos, g.from - 4, g.pos, g.to + 4] : [g.from - 4, g.pos, g.to + 4, g.pos]} />)}
+          <Guides />
           {marquee ? <Rect {...{ x: marquee.x, y: marquee.y, width: marquee.w, height: marquee.h }} fill="#a8834f22" stroke="#a8834f" strokeWidth={1} strokeScaleEnabled={false} listening={false} /> : null}
           <Transformer ref={trRef} rotateEnabled flipEnabled={false} anchorSize={8} anchorCornerRadius={2} borderStroke="#a8834f" anchorStroke="#a8834f"
             anchorFill="#fffdf9" rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]} rotationSnapTolerance={4} ignoreStroke

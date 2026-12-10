@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { EyeOff, Eye, RefreshCw, Star, Trash2 } from 'lucide-react'
+import { Eraser, EyeOff, Eye, RefreshCw, Star, Trash2 } from 'lucide-react'
 import type { Asset } from '@shared/library'
 import type { Segment } from '@shared/scene'
 import { LIBRARY, findCategory } from '@shared/taxonomy'
@@ -7,11 +7,12 @@ import { THEMES } from '@shared/types'
 import { api } from '@renderer/lib/api'
 import { Button } from '@renderer/components/ui/button'
 import { Input, Label, Select } from '@renderer/components/ui/input'
+import { Tip } from '@renderer/components/ui/misc'
 import { confirmDialog } from '@renderer/components/ui/confirm'
 import { toast } from '@renderer/components/ui/toast'
 import { useAssets } from '@renderer/stores/assetStore'
 import { AssetThumb } from './AssetGrid'
-import { replaceAssetImage } from './importer'
+import { removeAssetBackground, replaceAssetImage } from './importer'
 import { useLibraryEvents } from './libraryEvents'
 
 /** Metadata editor + replace/delete for one library item. */
@@ -52,6 +53,7 @@ export function AssetEditor({ asset, onDeleted }: { asset: Asset; onDeleted: () 
       </div>
       <div className="flex gap-2">
         <Button size="sm" data-testid="asset-replace" onClick={async () => { const [p] = await api('dialog:openImages', false); if (p) { const n = await replaceAssetImage(a.id, p); if (n) setA(n) } }}><RefreshCw />Replace image…</Button>
+        {!a.mime.includes('svg') && <Tip label="Make a plain white/grey backdrop transparent (offline). Replaces the image everywhere it is used."><Button size="sm" data-testid="asset-remove-bg" onClick={async () => { const n = await removeAssetBackground(a); if (n) setA(n) }}><Eraser />Remove background</Button></Tip>}
         <Button size="sm" variant="ghost" className="text-danger" data-testid="asset-delete" onClick={async () => {
           const usage = await api('assets:usage', a.id)
           const ok = await confirmDialog({

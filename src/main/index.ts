@@ -1,6 +1,6 @@
 import path from 'node:path'
 import fs from 'node:fs'
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { openContext, openDataDir } from './bootstrap'
 import { createHandlers, isWriteChannel } from './ipc/handlers'
@@ -23,6 +23,21 @@ protocol.registerSchemesAsPrivileged([
 // Fully offline: no Chromium component updates, no background networking.
 app.commandLine.appendSwitch('disable-component-update')
 app.commandLine.appendSwitch('disable-background-networking')
+app.commandLine.appendSwitch('disable-features', 'SpellcheckService,OptimizationHints,MediaRouter,AutofillServerCommunication,CertificateTransparencyComponentUpdater')
+app.commandLine.appendSwitch('no-pings')
+
+/** Offline guarantee: the app never talks to the network. Anything that is not a local/app scheme is cancelled and counted. */
+export const blockedRequests: string[] = []
+function enforceOffline(): void {
+  const ses = session.defaultSession
+  ses.setSpellCheckerEnabled(false)
+  ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
+  ses.webRequest.onBeforeRequest((d, cb) => {
+    const local = /^(file|devtools|rds-asset|data|blob|chrome|chrome-extension):/i.test(d.url) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(d.url)
+    if (!local) blockedRequests.push(d.url)
+    cb({ cancel: !local })
+  })
+}
 
 if (process.env.RDS_USER_DATA) app.setPath('userData', process.env.RDS_USER_DATA)
 
@@ -35,7 +50,7 @@ function createWindow(): void {
     width: 1440, height: 900, minWidth: 1100, minHeight: 700, show: false, backgroundColor: '#1b1917',
     title: 'RDS Moodboard Studio', autoHideMenuBar: true,
     icon: path.join(__dirname, '../../resources/icon.png'),
-    webPreferences: { preload: path.join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true, nodeIntegration: false }
+    webPreferences: { preload: path.join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true, nodeIntegration: false, spellcheck: false }
   })
   mainWindow.once('ready-to-show', () => mainWindow?.show())
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -53,6 +68,7 @@ function registerIpc(): void {
   const electronHandlers: Record<string, (...a: never[]) => unknown> = {
     'app:openPath': (p: string) => { void shell.openPath(p) },
     'app:showItemInFolder': (p: string) => { shell.showItemInFolder(p) },
+    'app:blockedRequests': () => [...blockedRequests],
     'app:takeOpenFile': () => { const f = pendingOpenFile; pendingOpenFile = null; return f },
     'backup:exportProject': async (projectId: string) => {
       const p = getProject(ctx.db, projectId)
@@ -158,6 +174,7 @@ else {
       version: app.getVersion(),
       dataDirOverride: process.env.RDS_DATA_DIR
     })
+    enforceOffline()
     registerProtocol()
     registerIpc()
     startLockRefresh()

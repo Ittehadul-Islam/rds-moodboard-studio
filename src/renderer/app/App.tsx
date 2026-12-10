@@ -6,6 +6,7 @@ import { Toaster } from '@renderer/components/ui/toast'
 import { ConfirmHost } from '@renderer/components/ui/confirm'
 import { ExportDialog } from '@renderer/features/export/ExportDialog'
 import { PresentView } from '@renderer/features/present/PresentView'
+import { OnboardingTour } from '@renderer/features/onboarding/OnboardingTour'
 import { handleOpenedFile } from '@renderer/features/backup/backup'
 import { Dashboard } from '@renderer/features/dashboard/Dashboard'
 import { ProjectView } from '@renderer/features/projects/ProjectView'
@@ -53,6 +54,7 @@ export function App(): React.JSX.Element {
       <RecoveryPrompt />
       <ConfirmHost />
       <ExportDialog />
+      <OnboardingTour />
       <Toaster />
     </Tooltip.Provider>
   )

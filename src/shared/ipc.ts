@@ -85,6 +85,8 @@ export interface IpcContract {
   'app:showItemInFolder': (p: string) => void
   /** A .rdsmood/.rdslib the app was opened with (double-click in Explorer), once. */
   'app:takeOpenFile': () => string | null
+  /** URLs the offline guard cancelled (diagnostics / tests). */
+  'app:blockedRequests': () => string[]
   'backup:exportProject': (projectId: string) => { path: string; boards: number; assets: number; missing: string[] } | null
   'backup:importProject': (filePath?: string) => ImportProjectResult | null
   'library:exportLib': () => { path: string; assets: number; missing: string[] } | null

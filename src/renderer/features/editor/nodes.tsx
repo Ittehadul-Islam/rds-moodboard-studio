@@ -1,5 +1,5 @@
 import { labelWidth, swatchFont } from '@shared/elements'
-import { createContext, memo, useContext } from 'react'
+import { createContext, memo, useContext, useEffect, useRef } from 'react'
 import { Circle, Ellipse, Group, Image as KImage, Line, Path, Rect, Text } from 'react-konva'
 import type Konva from 'konva'
 import type { BoardElement, ImageElement, OrnamentElement, ShapeElement, SwatchElement, TextElement } from '@shared/scene'
@@ -13,6 +13,27 @@ import { useImage } from '@renderer/lib/images'
 
 /** Export renders use the original image files (D-19); the editor uses 1600 px previews. */
 export const RenderCtx = createContext<{ full: boolean }>({ full: false })
+
+/**
+ * Bitmap-cache pixel ratio for element groups in the editor (0 = off, used by exports/presentation).
+ * Each element is drawn once into its own bitmap, so dragging on a busy board only blits images (perf gate: >45 fps with 80 items).
+ */
+export const CacheCtx = createContext(0)
+const timers = new WeakMap<Konva.Node, number>()
+export function scheduleCache(g: Konva.Group | null | undefined, ratio: number, el: BoardElement): void {
+  if (!g) return
+  window.clearTimeout(timers.get(g))
+  if (!ratio) { if (g.isCached()) g.clearCache(); return }
+  timers.set(g, window.setTimeout(() => {
+    if (!g.getStage()) return
+    g.clearCache()
+    const r = g.getClientRect({ skipTransform: true })
+    if (r.width < 0.01 || r.height < 0.01) return
+    const s = el.shadow?.enabled ? el.shadow.blur + Math.max(Math.abs(el.shadow.offsetX), Math.abs(el.shadow.offsetY)) + 1 : 0.5
+    g.cache({ pixelRatio: Math.min(ratio, 24), offset: s })
+    g.getLayer()?.batchDraw()
+  }, 40))
+}
 
 export interface NodeHandlers {
   onMouseDown?: (e: Konva.KonvaEventObject<MouseEvent>, el: BoardElement) => void
@@ -48,7 +69,10 @@ const toCrop = (r: { x: number; y: number; w: number; h: number }): { x: number;
 function ImageNode({ el }: { el: ImageElement }): React.JSX.Element {
   const asset = useAssets((s) => s.byId[el.assetId])
   const { full } = useContext(RenderCtx)
+  const ratio = useContext(CacheCtx)
   const { img, status } = useImage(asset ? (full ? assetUrl(asset) : previewUrl(asset)) : null)
+  const clipRef = useRef<Konva.Group>(null)
+  useEffect(() => { scheduleCache(clipRef.current?.findAncestor('.element') as Konva.Group | undefined, ratio, el) }, [img, status, ratio, el])
   const clip = maskClip(el)
   const temp = el.meta.colorTemp as ColorTemp | ''
   return (
@@ -58,7 +82,7 @@ function ImageNode({ el }: { el: ImageElement }): React.JSX.Element {
           fillRadialGradientStartPoint={{ x: 0, y: 0 }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0}
           fillRadialGradientEndRadius={Math.max(el.w, el.h) * 0.75} fillRadialGradientColorStops={[0, `${TEMP_COLOR[temp]}cc`, 0.5, `${TEMP_COLOR[temp]}44`, 1, `${TEMP_COLOR[temp]}00`]} />
       ) : null}
-      <Group clipFunc={clip}>
+      <Group ref={clipRef} clipFunc={clip}>
         {img ? (
           <KImage image={img} width={el.w} height={el.h} crop={toCrop(coverCrop(img.naturalWidth, img.naturalHeight, el.w, el.h, el.crop))} perfectDrawEnabled={false} {...shadowProps(el)} />
         ) : (
@@ -121,9 +145,12 @@ function OrnamentNode({ el }: { el: OrnamentElement }): React.JSX.Element {
 
 /** One element = one Konva Group named by element id (used by Transformer, exports, E2E). */
 export const ElementNode = memo(function ElementNode({ el, draggable, h }: { el: BoardElement; draggable: boolean; h?: NodeHandlers }): React.JSX.Element | null {
+  const ratio = useContext(CacheCtx)
+  const ref = useRef<Konva.Group>(null)
+  useEffect(() => { scheduleCache(ref.current, ratio, el) }, [el, ratio])
   if (el.hidden) return null
   return (
-    <Group id={el.id} name="element" x={el.x} y={el.y} rotation={el.rotation} opacity={el.opacity} draggable={draggable}
+    <Group ref={ref} id={el.id} name="element" x={el.x} y={el.y} rotation={el.rotation} opacity={el.opacity} draggable={draggable}
       onMouseDown={h?.onMouseDown ? (e) => h.onMouseDown!(e, el) : undefined}
       onTap={h?.onMouseDown ? (e) => h.onMouseDown!(e as unknown as Konva.KonvaEventObject<MouseEvent>, el) : undefined}
       onDblClick={h?.onDblClick ? (e) => h.onDblClick!(e, el) : undefined}

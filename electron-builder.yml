@@ -9,10 +9,13 @@ files:
   - resources/**
   - package.json
   - '!**/*.map'
+extraResources:
+  - from: src/renderer/assets/fonts
+    to: fonts
+    filter: ['*.ttf']
 asarUnpack:
   - resources/**
   - node_modules/better-sqlite3/**
-  - node_modules/onnxruntime-node/**
 win:
   icon: build/icon.ico
   target:
@@ -28,6 +31,7 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: RDS Moodboard Studio
   deleteAppDataOnUninstall: false
+  include: build/installer.nsh
   artifactName: RDS-Moodboard-Studio-Setup-${version}.${ext}
 portable:
   artifactName: RDS-Moodboard-Studio-Portable-${version}.${ext}
