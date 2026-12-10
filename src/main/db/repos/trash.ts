@@ -13,8 +13,16 @@ export function moveToTrash(db: DB, kind: Kind, id: string): void {
   logHistory(db, { entityType: kind, entityId: id, label: row.name, action: 'moved to trash' })
 }
 
+/** Restore an item. Trashed parents (space, project) come back too, so a restored board is never hidden or purged with its parent. */
 export function restoreFromTrash(db: DB, kind: Kind, id: string): void {
-  db.prepare(`UPDATE ${TABLE[kind]} SET deleted_at=NULL WHERE id=?`).run(id)
+  db.transaction(() => {
+    db.prepare(`UPDATE ${TABLE[kind]} SET deleted_at=NULL WHERE id=?`).run(id)
+    let spaceId = kind === 'space' ? id : null
+    if (kind === 'board') spaceId = (db.prepare('SELECT space_id FROM boards WHERE id=?').get(id) as { space_id: string } | undefined)?.space_id ?? null
+    if (spaceId) db.prepare('UPDATE spaces SET deleted_at=NULL WHERE id=?').run(spaceId)
+    const projectId = spaceId ? (db.prepare('SELECT project_id FROM spaces WHERE id=?').get(spaceId) as { project_id: string } | undefined)?.project_id : null
+    if (projectId) db.prepare('UPDATE projects SET deleted_at=NULL WHERE id=?').run(projectId)
+  })()
   const row = db.prepare(`SELECT name FROM ${TABLE[kind]} WHERE id=?`).get(id) as { name: string } | undefined
   if (row) logHistory(db, { entityType: kind, entityId: id, label: row.name, action: 'restored' })
 }

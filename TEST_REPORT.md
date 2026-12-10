@@ -5,13 +5,13 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 | Gate | Result |
 |---|---|
 | 1. ESLint (`--max-warnings=0`) + TypeScript strict (main, renderer, tests) | 0 errors, 0 warnings |
-| 2. Unit tests (Vitest, under Electron's Node so better-sqlite3 matches) | **101 passed**, 14 files |
-| 2. Coverage on core modules (`npm run test:cov`) | **91.6 % lines**, 92.4 % functions, 83.6 % branches |
-| 3. E2E (Playwright for Electron) | **10 passed**, 1.3 min |
+| 2. Unit tests (Vitest, under Electron's Node so better-sqlite3 matches) | **110 passed**, 15 files |
+| 2. Coverage on core modules (`npm run test:cov`: DB, library, backup, storage, IPC, shared, stores) | **96.9 % lines**, 94.0 % functions, 86.8 % branches |
+| 3. E2E (Playwright for Electron) | **11 passed**, 1.4 min |
 | 4. Export validators | All 5 formats pass, in tests and in the app after every export |
 | 5. Performance | Drag on 80 items: **55 fps**; slowest export 6.5 s (PDF); 2,000-item library search < 50 ms |
 | 6. Robustness | Covered (see below) |
-| 7. Independent QA review | See "QA review" below |
+| 7. Independent QA review | Round 1: 13 findings, all fixed with tests. Round 2: see below |
 
 ## Coverage by module (lines)
 | Module | Lines | Branches |
@@ -29,7 +29,8 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 - **Template layout:** 6 templates, slot fitting by role, aspect-aware fill, bottom reserve, theme suggestions.
 - **Library import / mapping:** folder-tree mapping (segment, category, sub-category, style, facets), synonyms, plural forms, Unicode names, SHA-256 dedupe, thumbnails, replace and delete-in-use.
 - **Export builders:** PDF (A3 page size, embedded fonts, vector text, Bangla rasterised), PSD (re-read with ag-psd: layer count, names, segment folders), PPTX (unzipped: A3 slide size, object count and names), raster pixel sizes.
-- **Backup:** `.rdsmood` round-trip, copy-on-conflict with new ids, `.rdslib` merge, zip-slip protection.
+- **Backup:** `.rdsmood` round-trip, copy-on-conflict with new ids, `.rdslib` merge, zip-slip protection; crafted asset ids, non-image files and unknown SQL columns in archives are refused or ignored; deletion never leaves the data folder.
+- **Shared-drive lock:** exclusive create, mtime staleness despite clock skew, takeover detected on refresh.
 - **Performance / robustness:** 2,000 assets search and filter (< 50 ms each), corrupt scene JSON, 600-character Bangla names, read-only mode.
 
 ## E2E (Playwright, real Electron app)
@@ -43,6 +44,8 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 8. Performance: 80-item board drag ≥ 45 fps (measured 55).
 9. Onboarding tour: steps, back, finish, never shown again, replay from Settings.
 10. Offline background removal (JPG → transparent PNG), library file deleted from disk, Bangla text, PDF + PNG export still valid, **zero network attempts** during the session.
+
+11. Edits made just before closing the window are saved.
 
 ## Export timings (single A3 board, 300 DPI)
 | PDF | PNG | JPEG | PSD | PPTX |

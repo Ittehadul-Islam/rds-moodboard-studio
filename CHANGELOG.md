@@ -62,3 +62,10 @@
 - Installer installs the bundled fonts per user; fonts ship in `resources/fonts` for the portable build.
 - Tests: 2,000-item search, robustness (corrupt scene, long Bangla names, read-only), onboarding, missing image + Bangla export, zero-network E2E.
 - README (install, usage, library import guide), TEST_REPORT.md, licence audit (no GPL/AGPL).
+
+### QA round 1 fixes
+- Security: `.rdsmood`/`.rdslib` import can no longer write or delete files outside the data folder; archive rows validated; renderer sandboxed; export writes and folder opening restricted.
+- Shared drive: lock uses exclusive create and file mtime; a PC that loses the lock switches to read-only immediately.
+- Data safety: unreadable boards are preserved as a version; restoring a board restores its parents; saves are queued and flushed on close; "Move data" also moves crash-recovery files.
+- Memory: image cache has a pixel budget and drops old versions of replaced images.
+- Docs: README saving/version-history wording corrected; coverage now includes backup, storage and IPC code.

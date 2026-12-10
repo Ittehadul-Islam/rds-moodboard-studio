@@ -130,7 +130,11 @@ export const useBoard = create<BoardState>((set, get) => {
     remove: (ids) => {
       const s = get(); const del = new Set(sel(s, ids).filter((id) => !s.scene.elements.find((e) => e.id === id)?.locked))
       if (!del.size) return
-      commit('Delete', (d) => { d.elements = d.elements.filter((e) => !del.has(e.id)) })
+      commit('Delete', (d) => {
+        d.elements = d.elements.filter((e) => !del.has(e.id))
+        const used = new Set(d.elements.map((e) => e.groupId).filter(Boolean))
+        d.groups = d.groups.filter((g) => used.has(g.id)) // no orphan group entries
+      })
       set({ selection: [] })
     },
     duplicate: (ids) => {

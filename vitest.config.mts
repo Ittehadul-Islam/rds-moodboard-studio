@@ -15,7 +15,7 @@ export default defineConfig({
     pool: 'forks',
     coverage: {
       provider: 'v8',
-      include: ['src/main/db/**', 'src/main/library/**', 'src/main/export/**', 'src/main/archive/**', 'src/shared/**', 'src/renderer/stores/**', 'src/renderer/features/templates/**'],
+      include: ['src/main/db/**', 'src/main/library/**', 'src/main/backup/**', 'src/main/storage/**', 'src/main/ipc/**', 'src/main/bootstrap.ts', 'src/shared/**', 'src/renderer/stores/**'],
       exclude: ['**/*.d.ts'],
       thresholds: { lines: 80, functions: 80, statements: 80, branches: 70 }
     }

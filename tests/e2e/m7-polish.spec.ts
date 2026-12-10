@@ -91,3 +91,22 @@ test('offline background removal, fully offline run, missing image + Bangla expo
   const blocked = await page.evaluate(() => (window as unknown as { rds: { invoke: (c: string) => Promise<string[]> } }).rds.invoke('app:blockedRequests'))
   expect(blocked).toEqual([])
 })
+
+test('edits made right before closing the window are saved (flush on close)', async () => {
+  const h = await launchApp()
+  await h.page.setViewportSize({ width: 1600, height: 1000 })
+  await createProjectWithBoard(h.page, 'Flush test')
+  const boardId = await h.page.evaluate(() => (window as unknown as { __rds: { useUi: { getState: () => { route: { boardId: string } } } } }).__rds.useUi.getState().route.boardId)
+  await h.page.getByTestId('sec-elements').getByRole('button').first().click()
+  await h.page.getByTestId('text-preset-0').click()
+  const n = (await scene(h.page)).elements.length
+  await h.app.close() // well inside the 1.5 s autosave debounce
+  const h2 = await launchApp({ userData: h.userData, dataDir: h.dataDir })
+  try {
+    const saved = await h2.page.evaluate(async (id) => {
+      const b = await (window as unknown as { rds: { invoke: (c: string, ...a: unknown[]) => Promise<{ sceneJson: string }> } }).rds.invoke('boards:get', id)
+      return (JSON.parse(b.sceneJson) as { elements: unknown[] }).elements.length
+    }, boardId)
+    expect(saved).toBe(n)
+  } finally { await h2.app.close() }
+})

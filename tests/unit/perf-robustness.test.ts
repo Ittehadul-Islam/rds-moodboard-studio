@@ -50,6 +50,15 @@ describe('robustness', () => {
     expect(parseScene('{"schemaVersion":1, broken').scene.elements).toEqual([])
     expect(parseScene(JSON.stringify({ schemaVersion: 1, orientation: 'portrait', elements: [{ kind: 'nope' }] })).error).toBeTruthy()
   })
+  it('an unknown element (e.g. from a newer version) is dropped alone; the rest of the board survives', () => {
+    const s = emptyScene(); s.elements = [makeText({ text: 'Keep me' })]
+    const raw = JSON.parse(JSON.stringify(s)) as { elements: unknown[] }
+    raw.elements.push({ kind: 'hologram', id: 'h1' })
+    const r = parseScene(JSON.stringify(raw))
+    expect(r.error).toMatch(/1 element/)
+    expect(r.scene.elements).toHaveLength(1)
+    expect(r.scene.elements[0]).toMatchObject({ text: 'Keep me' })
+  })
   it('very long and Unicode names survive the database, mapping and file names', () => {
     const paths = ensureDataFolder(tmpDir())
     const db = openDatabase(paths.db)

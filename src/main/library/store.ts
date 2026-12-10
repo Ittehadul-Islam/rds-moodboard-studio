@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import type { DB } from '../db/connection'
 import type { Asset, FolderScanRow, ImportResult, ImportTarget, ProcessedImage } from '@shared/library'
 import { isImageFile, mapPath, nameFromFile } from '@shared/folderMapper'
-import type { DataPaths } from '../storage/dataFolder'
+import { resolveInside, type DataPaths } from '../storage/dataFolder'
 import { newId, nowIso } from '../db/util'
 import { deleteAssetRow, findBySha, getAsset, insertAsset, updateAsset } from '../db/repos/assets'
 
@@ -52,7 +52,8 @@ function writeRenditions(paths: DataPaths, id: string, segment: string, p: Proce
 }
 
 function removeFiles(paths: DataPaths, a: Pick<Asset, 'fileRel' | 'thumbRel' | 'previewRel'>): void {
-  for (const f of [path.join(paths.library, a.fileRel), path.join(paths.thumbs, a.thumbRel), a.previewRel ? path.join(paths.thumbs, a.previewRel) : '']) if (f) fs.rmSync(f, { force: true })
+  // never delete outside the library/thumbs folders, whatever the DB row says
+  for (const f of [resolveInside(paths.library, a.fileRel), resolveInside(paths.thumbs, a.thumbRel), a.previewRel ? resolveInside(paths.thumbs, a.previewRel) : null]) if (f) fs.rmSync(f, { force: true })
 }
 
 export function importProcessed(db: DB, paths: DataPaths, items: ProcessedImage[], target: ImportTarget, opts: { allowDuplicates?: boolean } = {}): ImportResult {

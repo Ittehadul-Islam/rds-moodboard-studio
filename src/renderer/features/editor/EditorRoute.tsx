@@ -21,7 +21,11 @@ export function EditorRoute({ boardId, projectId }: { boardId: string; projectId
       if (!alive) return
       if (!b) { setMissing(true); return }
       const { scene, error } = parseScene(b.sceneJson)
-      if (error) toast.error('This moodboard could not be read fully', 'A blank page was opened. Restore an earlier version from history.')
+      if (error) {
+        // keep the original, unreadable content as a version before anything can overwrite it
+        await api('versions:create', b.id, 'Before repair (could not be read)').catch(() => null)
+        toast.error('This moodboard could not be read fully', scene.elements.length ? 'Unreadable items were left out. The original is kept in version history.' : 'A blank page was opened. The original is kept in version history.')
+      }
       await Promise.all([ensureFonts(), loadBoardAssets(scene)])
       if (!alive) return
       useBoard.getState().load(b.id, scene)

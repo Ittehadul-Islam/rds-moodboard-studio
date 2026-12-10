@@ -85,6 +85,7 @@ export interface IpcContract {
   'app:showItemInFolder': (p: string) => void
   /** A .rdsmood/.rdslib the app was opened with (double-click in Explorer), once. */
   'app:takeOpenFile': () => string | null
+  'app:closeReady': () => void
   /** URLs the offline guard cancelled (diagnostics / tests). */
   'app:blockedRequests': () => string[]
   'backup:exportProject': (projectId: string) => { path: string; boards: number; assets: number; missing: string[] } | null
@@ -108,6 +109,10 @@ export interface IpcEvents {
   'export:progress': { jobId: string; pct: number; stage: string }
   'library:changed': { reason: string }
   'app:openFile': { path: string }
+  /** another PC took over the data folder: switch to read-only */
+  'app:readOnly': { heldBy: string }
+  /** the window is closing: flush pending saves, then invoke app:closeReady */
+  'app:beforeClose': Record<string, never>
 }
 
 export interface RdsBridge {

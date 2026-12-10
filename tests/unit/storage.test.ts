@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { acquireLock, copyDataFolder, dataPaths, ensureDataFolder, LOCK_STALE_MS, readConfig, releaseLock, writeConfig } from '@main/storage/dataFolder'
+import { acquireLock, refreshLock, copyDataFolder, dataPaths, ensureDataFolder, LOCK_STALE_MS, readConfig, releaseLock, writeConfig } from '@main/storage/dataFolder'
 import { clearJournal, pendingRecoveries, readJournal, writeJournal } from '@main/storage/recovery'
 import { openContext } from '@main/bootstrap'
 import { createHandlers, isWriteChannel } from '@main/ipc/handlers'
@@ -32,11 +32,30 @@ describe('data folder', () => {
     expect(fs.existsSync(lock)).toBe(false)
   })
 
+  it('lock: staleness follows file mtime (not the clock written inside) and refresh detects a takeover', () => {
+    const lock = dataPaths(tmpDir()).lock
+    const now = Date.now()
+    // other PC's clock is 10 minutes behind, but it refreshed the file just now → still held
+    expect(acquireLock(lock, now, { host: 'SKEWED-PC', pid: 7, at: new Date(now - 600_000).toISOString() })).toEqual({ ok: true })
+    expect(acquireLock(lock, now).ok).toBe(false)
+    // this PC holds it, sleeps, another PC takes over the stale lock → refresh reports the loss
+    fs.rmSync(lock)
+    expect(acquireLock(lock)).toEqual({ ok: true })
+    expect(refreshLock(lock)).toEqual({ ok: true })
+    const old = new Date(Date.now() - LOCK_STALE_MS - 5000); fs.utimesSync(lock, old, old)
+    expect(acquireLock(lock, Date.now(), { host: 'PC-B', pid: 2, at: new Date().toISOString() })).toEqual({ ok: true })
+    const r = refreshLock(lock)
+    expect(r.ok).toBe(false)
+    expect(!r.ok && r.heldBy.host).toBe('PC-B')
+    expect(fs.readdirSync(path.dirname(lock)).filter((f) => f.includes('.stale-'))).toEqual([])
+  })
+
   it('copies a data folder and refuses to overwrite an existing DB', () => {
-    const a = ensureDataFolder(tmpDir()); fs.writeFileSync(a.db, 'db'); fs.writeFileSync(path.join(a.library, 'x.png'), 'img')
+    const a = ensureDataFolder(tmpDir()); fs.writeFileSync(a.db, 'db'); fs.writeFileSync(path.join(a.library, 'x.png'), 'img'); fs.writeFileSync(path.join(a.recovery, 'b1.json'), '{}')
     const b = tmpDir()
     copyDataFolder(a.root, b)
     expect(fs.readFileSync(path.join(b, 'library', 'x.png'), 'utf8')).toBe('img')
+    expect(fs.existsSync(path.join(b, 'recovery', 'b1.json'))).toBe(true) // pending crash journals move too
     expect(() => copyDataFolder(a.root, b)).toThrow()
   })
 })

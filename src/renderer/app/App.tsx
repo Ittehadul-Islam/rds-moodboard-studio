@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { useUi } from '@renderer/stores/uiStore'
 import { api } from '@renderer/lib/api'
+import { toast } from '@renderer/components/ui/toast'
+import { installBeforeClose } from '@renderer/lib/beforeClose'
 import { Toaster } from '@renderer/components/ui/toast'
 import { ConfirmHost } from '@renderer/components/ui/confirm'
 import { ExportDialog } from '@renderer/features/export/ExportDialog'
@@ -34,6 +36,13 @@ export function App(): React.JSX.Element {
     void api('app:takeOpenFile').then((f) => { if (f) void handleOpenedFile(f) })
     return window.rds.on('app:openFile', ({ path }) => { void handleOpenedFile(path) })
   }, [info])
+  useEffect(() => installBeforeClose(), [])
+  // another PC took over the shared data folder → read-only from now on
+  useEffect(() => window.rds.on('app:readOnly', ({ heldBy }) => {
+    const ui = useUi.getState()
+    if (ui.info) ui.setInfo({ ...ui.info, readOnly: true, lockHeldBy: heldBy })
+    toast.error('Switched to read-only', `${heldBy} has taken over the shared data folder. Changes from the last moments may not be saved.`)
+  }), [])
 
   if (!info) return <div className="grid h-full place-items-center font-display text-3xl text-ink-3">RDS Moodboard Studio</div>
 

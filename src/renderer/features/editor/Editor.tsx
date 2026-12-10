@@ -25,7 +25,7 @@ export function Editor({ board, onBack, readOnly, onBoardChanged }: { board: Boa
   const ext = editorExtensions
 
   const actions = useMemo(() => ({
-    save: () => { void saveNow().then(() => toast.success('Saved')) },
+    save: () => { void saveNow().then((ok) => { if (ok) toast.success('Saved') }) },
     fit: () => canvas.current?.fit(),
     pasteExternal: (e: ClipboardEvent) => ext.pasteExternal?.(e, canvas.current) ?? false
   }), [saveNow, ext])
@@ -64,7 +64,7 @@ export function Editor({ board, onBack, readOnly, onBoardChanged }: { board: Boa
         onRename={async (name) => onBoardChanged(await api('boards:save', board.id, { name }))}
         onSaveVersion={async () => {
           const label = await promptDialog({ title: 'Save version', initial: `Version ${new Date().toLocaleString()}`, confirmLabel: 'Save version' })
-          if (label) { await saveNow({ version: label }); toast.success('Version saved', label) }
+          if (label && (await saveNow({ version: label }))) toast.success('Version saved', label)
         }}
         right={ext.toolbarRight?.(board, canvas)} />
       <div className="flex min-h-0 flex-1">

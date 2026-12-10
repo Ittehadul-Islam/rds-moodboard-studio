@@ -132,6 +132,20 @@ describe('spaces & boards', () => {
 })
 
 describe('trash', () => {
+  it('restoring a board from a trashed space/project brings the parents back (never hidden, never purged with them)', () => {
+    const p = P.createProject(db, { name: 'P2' })
+    const s = S.createSpace(db, { projectId: p.id, name: 'Bed', roomType: 'Master Bed' })
+    const b = B.createBoard(db, { spaceId: s.id, name: 'Opt A' })
+    T.moveToTrash(db, 'board', b.id)
+    T.moveToTrash(db, 'space', s.id)
+    T.moveToTrash(db, 'project', p.id)
+    T.restoreFromTrash(db, 'board', b.id)
+    expect(T.listTrash(db)).toEqual([])
+    expect(B.listBoards(db, s.id).map((x) => x.id)).toEqual([b.id])
+    expect(P.listProjects(db).map((x) => x.id)).toContain(p.id)
+    T.purgeTrash(db, new Date(Date.now() + 31 * 86_400_000))
+    expect(B.getBoard(db, b.id)).not.toBeNull()
+  })
   it('moves, lists, restores, deletes forever with cascade, purges after 30 days', () => {
     const p = P.createProject(db, { name: 'P' })
     const s = S.createSpace(db, { projectId: p.id, name: 'L', roomType: 'Living' })

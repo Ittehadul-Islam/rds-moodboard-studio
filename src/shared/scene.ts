@@ -132,12 +132,21 @@ export function emptyScene(orientation: 'portrait' | 'landscape' = 'portrait'): 
   return SceneSchema.parse({ schemaVersion: SCENE_SCHEMA_VERSION, orientation })
 }
 
-/** Parse scene JSON defensively; corrupt JSON yields an empty scene + error flag. */
+/**
+ * Parse scene JSON defensively. If some elements are invalid (e.g. made by a newer version), only those are
+ * dropped and `error` says how many; unreadable JSON yields an empty scene + error flag.
+ */
 export function parseScene(json: string): { scene: Scene; error: string | null } {
   try {
     const raw: unknown = JSON.parse(json)
     const res = SceneSchema.safeParse(raw)
     if (res.success) return { scene: res.data, error: null }
+    if (raw && typeof raw === 'object' && Array.isArray((raw as { elements?: unknown }).elements)) {
+      const els = (raw as { elements: unknown[] }).elements
+      const ok = els.filter((e) => ElementSchema.safeParse(e).success)
+      const salvaged = SceneSchema.safeParse({ ...raw, elements: ok })
+      if (salvaged.success) return { scene: salvaged.data, error: `${els.length - ok.length} element(s) could not be read` }
+    }
     return { scene: emptyScene(), error: res.error.message }
   } catch (e) {
     return { scene: emptyScene(), error: (e as Error).message }

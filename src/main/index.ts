@@ -1,3 +1,4 @@
+import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
@@ -5,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { openContext, openDataDir } from './bootstrap'
 import { createHandlers, isWriteChannel } from './ipc/handlers'
 import type { AppContext } from './context'
-import { acquireLock, copyDataFolder, releaseLock, writeConfig } from './storage/dataFolder'
+import { copyDataFolder, refreshLock, releaseLock, writeConfig, resolveInside } from './storage/dataFolder'
 import type { AppInfo } from '@shared/ipc'
 import { exportProject, importProject, isRdsFile, fileExists } from './backup/rdsmood'
 import { exportLibrary, importLibrary } from './backup/rdslib'
@@ -50,9 +51,20 @@ function createWindow(): void {
     width: 1440, height: 900, minWidth: 1100, minHeight: 700, show: false, backgroundColor: '#1b1917',
     title: 'RDS Moodboard Studio', autoHideMenuBar: true,
     icon: path.join(__dirname, '../../resources/icon.png'),
-    webPreferences: { preload: path.join(__dirname, '../preload/index.js'), sandbox: false, contextIsolation: true, nodeIntegration: false, spellcheck: false }
+    webPreferences: { preload: path.join(__dirname, '../preload/index.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false }
   })
   mainWindow.once('ready-to-show', () => mainWindow?.show())
+  // let the renderer flush unsaved edits before closing (max 4 s, so a hung renderer never blocks quitting)
+  let closeReady = false
+  const win = mainWindow
+  win.on('close', (e) => {
+    if (closeReady || win.webContents.isCrashed()) return
+    e.preventDefault()
+    const done = (): void => { if (closeReady) return; closeReady = true; ipcMain.removeListener('rds-close-ready', done); win.close() }
+    ipcMain.once('rds-close-ready', done)
+    setTimeout(done, 4000)
+    win.webContents.send('app:beforeClose', {})
+  })
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   if (process.env.ELECTRON_RENDERER_URL) void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
   else void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
@@ -61,14 +73,28 @@ function createWindow(): void {
 function startLockRefresh(): void {
   if (lockTimer) clearInterval(lockTimer)
   if (ctx.readOnly) return
-  lockTimer = setInterval(() => acquireLock(ctx.paths.lock), 30_000)
+  lockTimer = setInterval(() => {
+    let r: ReturnType<typeof refreshLock>
+    try { r = refreshLock(ctx.paths.lock) } catch { return } // shared drive briefly unreachable → try again next tick
+    if (r.ok) return
+    // another PC took the folder over (this PC slept or lost the network for > 2 min): stop writing at once
+    if (lockTimer) clearInterval(lockTimer)
+    ctx.readOnly = true
+    ctx.lockHeldBy = r.heldBy.host === os.hostname() ? 'another window on this PC' : r.heldBy.host
+    mainWindow?.webContents.send('app:readOnly', { heldBy: ctx.lockHeldBy })
+  }, 30_000)
 }
+
+/** Files the user picked in an export save dialog; export:write only accepts these. */
+const exportTargets = new Set<string>()
 
 function registerIpc(): void {
   const electronHandlers: Record<string, (...a: never[]) => unknown> = {
-    'app:openPath': (p: string) => { void shell.openPath(p) },
+    // only folders: shell.openPath on a file would run it (e.g. an .exe)
+    'app:openPath': (p: string) => { if (fs.statSync(p, { throwIfNoEntry: false })?.isDirectory()) void shell.openPath(p) },
     'app:showItemInFolder': (p: string) => { shell.showItemInFolder(p) },
     'app:blockedRequests': () => [...blockedRequests],
+    'app:closeReady': () => { ipcMain.emit('rds-close-ready') },
     'app:takeOpenFile': () => { const f = pendingOpenFile; pendingOpenFile = null; return f },
     'backup:exportProject': async (projectId: string) => {
       const p = getProject(ctx.db, projectId)
@@ -102,9 +128,12 @@ function registerIpc(): void {
       if (r.canceled || !r.filePath) return null
       const file = path.extname(r.filePath) ? r.filePath : `${r.filePath}.${ext}`
       ctx.config.lastExportDir = path.dirname(file); writeConfig(ctx.configFile, ctx.config)
+      exportTargets.add(path.resolve(file))
       return file
     },
     'export:write': async (filePath: string, bytes: Uint8Array): Promise<{ path: string; size: number }> => {
+      // the renderer may only write where the user chose to save (export:chooseFile)
+      if (!exportTargets.has(path.resolve(filePath))) throw new Error('Export target was not chosen in the save dialog')
       const tmp = `${filePath}.part`
       await fs.promises.writeFile(tmp, bytes)
       await fs.promises.rename(tmp, filePath)
@@ -145,8 +174,8 @@ function registerProtocol(): void {
     const u = new URL(req.url)
     const base = u.host === 'thumb' ? ctx.paths.thumbs : ctx.paths.library
     const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '')
-    const full = path.resolve(base, rel)
-    if (!full.startsWith(path.resolve(base))) return new Response('Forbidden', { status: 403 })
+    const full = resolveInside(base, rel)
+    if (!full) return new Response('Forbidden', { status: 403 })
     return net.fetch(pathToFileURL(full).toString()).then((res) => {
       const headers = new Headers(res.headers)
       headers.set('Access-Control-Allow-Origin', '*')

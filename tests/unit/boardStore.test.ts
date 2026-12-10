@@ -81,6 +81,16 @@ describe('boardStore', () => {
     S().group(); S().ungroup() // <2 selected, no group → no-ops
   })
 
+  it('deleting a whole group removes its group entry; undo brings both back', () => {
+    const [a, b] = [makeShape('rect'), makeShape('rect')]
+    S().add([a!, b!]); S().select([a!.id, b!.id]); S().group()
+    S().select([a!.id]); S().remove()
+    expect(S().scene.elements).toHaveLength(0)
+    expect(S().scene.groups).toHaveLength(0)
+    S().undo()
+    expect(S().scene.groups).toHaveLength(1)
+  })
+
   it('selectAll skips locked/hidden; toggleHidden', () => {
     const [a, b] = [makeShape('rect'), makeShape('rect', { locked: true })]
     S().add([a!, b!]); S().toggleHidden(a!.id); S().selectAll()

@@ -25,7 +25,7 @@ Windows SmartScreen may warn the first time, because the app is not code-signed.
    - **Right:** Properties and Layers. Layers are grouped by segment, the same way they are in the PSD export.
 4. **Theme and templates.** Picking a design theme suggests a palette, materials, fonts and a layout template, and can fill the template's slots from your library. Every suggestion can be changed.
 5. **Branding.** Go to **Settings → Brand kit** to add the office logo, its position, the title block (designer, revision and so on), the footer and the watermark. New moodboards get the brand kit automatically.
-6. **Saving.** The app autosaves every 10 seconds and after each change. Press **Ctrl+S** to save a named version. The **History** tab lists versions with thumbnails and lets you restore one. After a crash, the app offers to recover unsaved work.
+6. **Saving.** The app autosaves every 10 seconds, after each change, and when you close the window. **Ctrl+S** saves immediately. **Save version** in the editor toolbar keeps a named snapshot, and changing a board's status keeps one too. To see versions with thumbnails and restore one, open the board's **⋯ → Version history…** in the project view. After a crash, the app offers to recover unsaved work. If a board cannot be read (for example, it was damaged on a network drive), the original is kept as a version before anything is changed.
 7. **Export.** Use **Export** in the editor or the project header. Formats:
    - **PDF:** A3, text kept as text, fonts embedded. You can export one board or the whole project.
    - **PNG/JPEG:** 3508 × 4961 px (A3 at 300 DPI), with a JPEG quality slider.
@@ -47,7 +47,7 @@ Windows SmartScreen may warn the first time, because the app is not code-signed.
 | Arrows / Shift+Arrows | Nudge 1 mm / 10 mm |
 | Ctrl+G / Ctrl+Shift+G | Group / ungroup |
 | Ctrl+L, Ctrl+] / Ctrl+[ | Lock, bring forward / send backward (with Shift: to front / back) |
-| Ctrl+S | Save a version |
+| Ctrl+S | Save now |
 | Ctrl+wheel, Ctrl+0 | Zoom, fit to screen |
 | Right-click | Context menu (align, order, lock, and more) |
 
