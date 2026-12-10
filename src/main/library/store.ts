@@ -34,27 +34,32 @@ function validate(p: ProcessedImage): void {
   if (!/^[0-9a-f]{64}$/.test(p.sha256)) throw new Error('Invalid hash')
 }
 
-function writeRenditions(paths: DataPaths, id: string, segment: string, p: ProcessedImage): { fileRel: string; thumbRel: string; previewRel: string } {
-  // arguments come from the renderer: never let them shape a path or read a non-image file
+/**
+ * Write the original + thumbnail + preview under `stem` (the asset id, or a fresh stem when replacing so the old
+ * files stay intact until the row points at the new ones). If any write fails, files written so far are removed.
+ */
+function writeRenditions(paths: DataPaths, stem: string, segment: string, p: ProcessedImage): { fileRel: string; thumbRel: string; previewRel: string } {
+  // arguments come from the renderer: never let them shape a path
   if (!(SEGMENTS as readonly string[]).includes(segment)) throw new Error(`Unknown library segment “${segment}”`)
   const ext = p.ext.toLowerCase() === '.jpeg' ? '.jpg' : p.ext.toLowerCase()
   if (!EXT_MIME[ext]) throw new Error(`Unsupported file type “${ext}”`)
-  if (p.sourcePath && (!EXT_MIME[path.extname(p.sourcePath).toLowerCase()] || !path.isAbsolute(p.sourcePath))) throw new Error('Only image files can be imported')
-  const fileRel = `${segment}/${id}${ext}`
-  fs.mkdirSync(path.join(paths.library, segment), { recursive: true })
-  const dest = path.join(paths.library, fileRel)
-  if (p.bytes) fs.writeFileSync(dest, p.bytes)
-  else if (p.sourcePath) {
-    if (fs.statSync(p.sourcePath).size > MAX_FILE_BYTES) throw new Error('File is too large (max 200 MB)')
-    const src = fs.readFileSync(p.sourcePath)
-    if (sha256(src) !== p.sha256) throw new Error('File changed while importing')
-    fs.writeFileSync(dest, src)
-  } else throw new Error('No image data')
-  let thumbRel = `${id}.webp`, previewRel = ''
-  if (p.thumb) fs.writeFileSync(path.join(paths.thumbs, thumbRel), p.thumb)
-  else { thumbRel = `${id}${ext}`; fs.copyFileSync(dest, path.join(paths.thumbs, thumbRel)) } // SVG: the vector itself is the thumbnail
-  if (p.preview) { previewRel = `${id}-p.webp`; fs.writeFileSync(path.join(paths.thumbs, previewRel), p.preview) }
-  return { fileRel, thumbRel, previewRel }
+  if (!p.bytes) throw new Error('No image data')
+  if (sha256(p.bytes) !== p.sha256) throw new Error('File changed while importing')
+  const written: string[] = []
+  const put = (f: string, data: Uint8Array): void => { fs.writeFileSync(f, data); written.push(f) }
+  try {
+    const fileRel = `${segment}/${stem}${ext}`
+    fs.mkdirSync(path.join(paths.library, segment), { recursive: true })
+    put(path.join(paths.library, fileRel), p.bytes)
+    let thumbRel = `${stem}.webp`, previewRel = ''
+    if (p.thumb) put(path.join(paths.thumbs, thumbRel), p.thumb)
+    else { thumbRel = `${stem}${ext}`; put(path.join(paths.thumbs, thumbRel), p.bytes) } // SVG: the vector itself is the thumbnail
+    if (p.preview) { previewRel = `${stem}-p.webp`; put(path.join(paths.thumbs, previewRel), p.preview) }
+    return { fileRel, thumbRel, previewRel }
+  } catch (e) {
+    for (const f of written) fs.rmSync(f, { force: true })
+    throw e
+  }
 }
 
 function removeFiles(paths: DataPaths, a: Pick<Asset, 'fileRel' | 'thumbRel' | 'previewRel'>): void {
@@ -93,9 +98,13 @@ export function replaceImage(db: DB, paths: DataPaths, id: string, p: ProcessedI
   const cur = getAsset(db, id)
   if (!cur) throw new Error(`Asset ${id} not found`)
   const dup = findBySha(db, p.sha256)
+  // new files first (fresh names), then the row, then the old files: a failure at any step never loses the current image
+  const r = writeRenditions(paths, `${id}-${newId().slice(0, 6)}`, cur.segment, p)
+  let updated: Asset
+  try { updated = updateAsset(db, id, { ...r, sha256: dup && dup.id !== id ? null : p.sha256, width: p.width, height: p.height, mime: p.mime, color: p.color || cur.color }) }
+  catch (e) { removeFiles(paths, r); throw e }
   removeFiles(paths, cur)
-  const r = writeRenditions(paths, id, cur.segment, p)
-  return updateAsset(db, id, { ...r, sha256: dup && dup.id !== id ? null : p.sha256, width: p.width, height: p.height, mime: p.mime, color: p.color || cur.color })
+  return updated
 }
 
 export function deleteAsset(db: DB, paths: DataPaths, id: string): boolean {

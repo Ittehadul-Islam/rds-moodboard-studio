@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { pipeline } from 'node:stream/promises'
 import path from 'node:path'
 import yazl from 'yazl'
 import yauzl from 'yauzl'
@@ -68,7 +69,8 @@ export async function openZip(file: string, limits = { entry: ZIP_MAX_ENTRY, tot
     extract: async (n, dest) => {
       fs.mkdirSync(path.dirname(dest), { recursive: true })
       const s = await stream(n)
-      await new Promise<void>((res, rej) => { const ws = fs.createWriteStream(dest); s.pipe(ws).on('close', () => res()).on('error', rej) })
+      // pipeline propagates read errors too (bad inflate data, size mismatch, truncated file) and closes both ends
+      try { await pipeline(s, fs.createWriteStream(dest)) } catch (e) { fs.rmSync(dest, { force: true }); throw e }
     },
     close: () => zf.close()
   }

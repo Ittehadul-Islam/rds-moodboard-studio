@@ -17,12 +17,20 @@ export function openContext(o: BootOptions): AppContext {
   return openDataDir({ configFile, config, version: o.version })
 }
 
+function waitFor(cond: () => boolean, ms: number): void {
+  const until = Date.now() + ms
+  const tick = new Int32Array(new SharedArrayBuffer(4))
+  while (!cond() && Date.now() < until) Atomics.wait(tick, 0, 0, 250)
+}
+
 export function openDataDir(base: Pick<AppContext, 'configFile' | 'config' | 'version'>): AppContext {
   const paths = ensureDataFolder(base.config.dataDir)
   const lock = acquireLock(paths.lock)
-  const dbExists = fs.existsSync(paths.db)
-  const readOnly = !lock.ok && dbExists
-  const db = openDatabase(paths.db, { readonly: readOnly })
+  // another PC holds the folder: always read-only. If it is still creating a brand-new database, wait briefly for
+  // it; if none appears, show an empty read-only library rather than writing next to the other PC.
+  if (!lock.ok) waitFor(() => fs.existsSync(paths.db), 10_000)
+  const readOnly = !lock.ok
+  const db = readOnly && !fs.existsSync(paths.db) ? openDatabase(':memory:') : openDatabase(paths.db, { readonly: readOnly })
   if (!readOnly) { purgeTrash(db); seedPlaceholders(db, paths) }
   return {
     ...base, db, paths, readOnly,

@@ -104,6 +104,25 @@ describe('backup import security', () => {
     await expect(openZip(z, { entry: 1000, total: 1e9, count: 10 })).rejects.toThrow(/too large/)
     await expect(openZip(z, { entry: 1e9, total: 1000, count: 10 })).rejects.toThrow(/too large/)
   })
+  it('an entry larger than it claims (lying zip) fails cleanly: rejected, no partial file, no crash', async () => {
+    const { root } = mk()
+    const z = path.join(root, 'lie.zip')
+    await writeZip(z, [{ name: 'big.png', data: Buffer.alloc(1_000_000, 0) }])
+    const buf = fs.readFileSync(z)
+    buf.writeUInt32LE(100, buf.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04])) + 22) // local header size
+    buf.writeUInt32LE(100, buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 24) // central directory size
+    fs.writeFileSync(z, buf)
+    const uncaught: unknown[] = []
+    const h = (e: unknown): void => { uncaught.push(e) }
+    process.on('uncaughtException', h)
+    const zr = await openZip(z)
+    const out = path.join(root, 'out.png')
+    await expect(zr.extract('big.png', out)).rejects.toThrow()
+    zr.close()
+    process.off('uncaughtException', h)
+    expect(uncaught).toEqual([])
+    expect(fs.existsSync(out)).toBe(false)
+  })
   it('resolveInside rejects siblings and parents', () => {
     expect(resolveInside('/d/library', '../library-old/x.png')).toBeNull()
     expect(resolveInside('/d/library', '../../etc/passwd')).toBeNull()

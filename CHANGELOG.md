@@ -74,3 +74,8 @@
 - Shared-drive lock judged on the file server's clock, atomic refresh, safe stale takeover; re-checked before writes and after sleep.
 - Library import validates segment and source file from the renderer; archives validated fully before writing, size-capped, and rolled back on failure.
 - Repeatedly opening a damaged board no longer pushes out older versions.
+
+### QA round 3 fixes
+- Damaged archives fail cleanly (no crash or hang, nothing left behind).
+- A failed "Replace image" keeps the current image.
+- Lock refreshed after sleep; a PC without the lock is always read-only.

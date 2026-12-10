@@ -65,6 +65,14 @@ describe('data folder', () => {
     expect(fs.readdirSync(path.dirname(lock)).filter((f) => /\.(probe|tmp|stale)/.test(f))).toEqual([])
   })
 
+  it('lock: our own corrupted lock is repaired on refresh instead of going read-only', () => {
+    const lock = dataPaths(tmpDir()).lock
+    expect(acquireLock(lock)).toEqual({ ok: true })
+    fs.writeFileSync(lock, '{garbage')
+    expect(refreshLock(lock)).toEqual({ ok: true })
+    expect(stillHoldsLock(lock)).toEqual({ ok: true })
+  })
+
   it('copies a data folder and refuses to overwrite an existing DB', () => {
     const a = ensureDataFolder(tmpDir()); fs.writeFileSync(a.db, 'db'); fs.writeFileSync(path.join(a.library, 'x.png'), 'img'); fs.writeFileSync(path.join(a.recovery, 'b1.json'), '{}')
     const b = tmpDir()

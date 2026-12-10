@@ -222,7 +222,12 @@ else {
     registerIpc()
     startLockRefresh()
     // after sleep, check the lock before the renderer's next autosave reaches the shared drive
-    powerMonitor.on('resume', () => { lastLockCheck = 0; checkLockBeforeWrite() })
+    powerMonitor.on('resume', () => {
+      if (ctx.readOnly) return
+      let r: ReturnType<typeof refreshLock>
+      try { r = refreshLock(ctx.paths.lock) } catch { return }
+      if (!r.ok) loseLock(r.heldBy)
+    })
     createWindow()
   })
   app.on('window-all-closed', () => app.quit())

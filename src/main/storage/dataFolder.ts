@@ -108,7 +108,9 @@ export function refreshLock(lockFile: string, me: LockInfo = { host: os.hostname
   const held = parseLock(raw)
   if (held && !isMine(held, me)) return { ok: false, heldBy: held }
   if (raw === null) return acquireLock(lockFile, undefined, me) // lock file was removed: re-take it exclusively
-  if (!held) return { ok: false, heldBy: UNKNOWN_HOLDER } // being rewritten by someone else right now
+  // unreadable while we hold it: nobody else can create it while it is fresh, and writes are atomic, so it is
+  // corruption of our own lock → rewrite it rather than wrongly going read-only
+  if (!held) { writeAtomic(lockFile, me); return { ok: true } }
   writeAtomic(lockFile, me) // bumps mtime
   return { ok: true }
 }

@@ -32,9 +32,6 @@ describe('library import', () => {
     expect(r.created).toHaveLength(0)
     expect(r.failed[0]!.error).toMatch(/Unknown library segment/)
     expect(fs.existsSync(path.join(paths.root, '..', 'ESCAPED'))).toBe(false)
-    const secret = path.join(paths.root, 'secret.txt'); fs.writeFileSync(secret, 'x')
-    const r2 = importProcessed(db, paths, [{ ...img('s.png'), bytes: undefined, sourcePath: secret }], { segment: 'decor', category: 'vase' })
-    expect(r2.failed[0]!.error).toMatch(/Only image files/)
   })
   it('imports, writes renditions, dedupes by hash, reports failures', () => {
     const r = importProcessed(db, paths, [img('sofa_modern.png'), img('b.jpg', 'B'), img('dup.png', 'sofa_modern.png'), img('bad.gif'), img('zero.png', 'z', { width: 0 }), img('huge.png', 'h', { width: 40000 })],
@@ -52,13 +49,13 @@ describe('library import', () => {
     expect(assetUrl(a)).toContain('rds-asset://lib/furniture/'); expect(thumbUrl(a)).toContain('rds-asset://thumb/'); expect(previewUrl(a)).toContain('-p.webp')
   })
 
-  it('imports from a source path (verifies hash) and single-name override; svg without thumb', () => {
+  it('verifies the hash of the bytes; single-name override; svg without thumb', () => {
     const src = path.join(tmpDir(), 'x.svg'); fs.writeFileSync(src, '<svg/>')
     const bytes = fs.readFileSync(src)
-    const r = importProcessed(db, paths, [{ sourcePath: src, fileName: 'x.svg', ext: '.svg', sha256: sha256(bytes), width: 10, height: 10, mime: 'image/svg+xml', thumb: null, preview: null, color: '' }],
+    const r = importProcessed(db, paths, [{ bytes: new Uint8Array(bytes), fileName: 'x.svg', ext: '.svg', sha256: sha256(bytes), width: 10, height: 10, mime: 'image/svg+xml', thumb: null, preview: null, color: '' }],
       { segment: 'logo', category: 'logo', name: 'Office Logo' })
     expect(r.created[0]).toMatchObject({ name: 'Office Logo', thumbRel: expect.stringMatching(/\.svg$/) })
-    const bad = importProcessed(db, paths, [{ sourcePath: src, fileName: 'x.svg', ext: '.svg', sha256: 'f'.repeat(64), width: 1, height: 1, mime: '', thumb: null, preview: null, color: '' }], { segment: 'logo', category: 'logo' })
+    const bad = importProcessed(db, paths, [{ bytes: new Uint8Array(bytes), fileName: 'x.svg', ext: '.svg', sha256: 'f'.repeat(64), width: 1, height: 1, mime: '', thumb: null, preview: null, color: '' }], { segment: 'logo', category: 'logo' })
     expect(bad.failed[0]!.error).toMatch(/changed/)
     const none = importProcessed(db, paths, [{ fileName: 'n.png', ext: '.png', sha256: 'a'.repeat(64), width: 1, height: 1, mime: '', thumb: null, preview: null, color: '' }], { segment: 'logo', category: 'logo' })
     expect(none.failed[0]!.error).toMatch(/No image data/)
@@ -111,6 +108,12 @@ describe('library import', () => {
     expect(r.id).toBe(a!.id); expect(r.width).toBe(900); expect(r.fileRel.endsWith('.jpg')).toBe(true)
     expect(fs.existsSync(oldFile)).toBe(false)
     expect(() => replaceImage(db, paths, 'nope', img('q.png'))).toThrow()
+    // a failed replace keeps the current image and leaves no partial files behind
+    const before = fs.readdirSync(paths.thumbs).length
+    expect(() => replaceImage(db, paths, a!.id, { ...img('bad.png', 'zz'), sha256: 'f'.repeat(64) })).toThrow(/changed/)
+    expect(fs.existsSync(path.join(paths.library, r.fileRel))).toBe(true)
+    expect(fs.existsSync(path.join(paths.thumbs, r.thumbRel))).toBe(true)
+    expect(fs.readdirSync(paths.thumbs).length).toBe(before)
     expect(deleteAsset(db, paths, a!.id)).toBe(true)
     expect(fs.existsSync(path.join(paths.library, r.fileRel))).toBe(false)
     expect(A.assetUsage(db, a!.id)).toEqual([])

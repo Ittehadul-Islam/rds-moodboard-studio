@@ -61,8 +61,7 @@ export interface AssetPage { items: Asset[]; total: number }
 
 /** Processed image, produced in the renderer (decode/thumb/hash), persisted by main. */
 export interface ProcessedImage {
-  /** source: absolute path on disk (Explorer/dialog) OR inline bytes (clipboard paste) */
-  sourcePath?: string
+  /** image bytes (read via assets:readFile, dropped or pasted) — the main process never reads a path given by the renderer here */
   bytes?: Uint8Array
   fileName: string
   ext: string
