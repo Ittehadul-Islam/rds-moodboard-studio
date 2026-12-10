@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # pinned: Playwright install-deps does not support 26.04 yet
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
