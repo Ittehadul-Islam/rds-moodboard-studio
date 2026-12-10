@@ -109,9 +109,10 @@ export async function mergeAssets(db: DB, paths: DataPaths, zip: Awaited<ReturnT
       const same = (safeId(asset.id) ? getAsset(db, asset.id) : null) ?? (asset.sha256 ? findBySha(db, asset.sha256) : null)
       if (same) { map.set(asset.id, same.id); reused++; continue }
       if (!zip.has(p.src)) continue // broken archive entry → leave the reference missing (shown as "Missing image")
-      await zip.extract(p.src, dest(paths.library, p.fileRel))
-      if (zip.has(p.th)) await zip.extract(p.th, dest(paths.thumbs, p.thumbRel))
-      if (p.pv && zip.has(p.pv)) await zip.extract(p.pv, dest(paths.thumbs, p.previewRel))
+      const files = [[p.src, dest(paths.library, p.fileRel)], ...(zip.has(p.th) ? [[p.th, dest(paths.thumbs, p.thumbRel)]] : []), ...(p.pv && zip.has(p.pv) ? [[p.pv, dest(paths.thumbs, p.previewRel)]] : [])] as [string, string][]
+      const done: string[] = []
+      try { for (const [from, to] of files) { await zip.extract(from, to); done.push(to) } }
+      catch (e) { for (const f of done) fs.rmSync(f, { force: true }); throw e } // this asset's files; earlier assets roll back below
       insertAsset(db, { ...asset, id, fileRel: p.fileRel, thumbRel: p.thumbRel, previewRel: p.previewRel, favorite: false, lastUsedAt: null, updatedAt: nowIso() })
       map.set(asset.id, id); addedIds.push(id)
     }

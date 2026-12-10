@@ -11,7 +11,7 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 | 4. Export validators | All 5 formats pass, in tests and in the app after every export |
 | 5. Performance | Drag on 80 items: **55 fps**; slowest export 6.5 s (PDF); 2,000-item library search < 50 ms |
 | 6. Robustness | Covered (see below) |
-| 7. Independent QA review | Round 1: 13 findings, all fixed with tests. Round 2: see below |
+| 7. Independent QA review | 4 rounds by a separate reviewer. Rounds 1–3 found 27 issues (1 critical, 1 high, 9 medium), all fixed with regression tests. **Round 4: CLEAN** (no critical/high/medium) |
 
 ## Coverage by module (lines)
 | Module | Lines | Branches |
@@ -68,5 +68,7 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 - The Windows NSIS installer and portable exe are built by `.github/workflows/build-windows.yml` on `windows-latest`. They cannot be cross-built in this sandbox (DECISIONS D-38).
 
 ## Known limits
+- If another PC holds the shared data folder and is still creating a brand-new database, this PC waits up to 10 s at startup before opening read-only (rare: first launch on two PCs at once).
+- A read-only PC can briefly show "Missing image" for an item another PC just replaced, until it reloads the library.
 - PPTX/PSD exports use the bundled fonts by name. The installer installs them; the portable build does not (D-37).
 - Bangla text is rasterised in PDF because pdf-lib cannot shape Bengali (D-27).
