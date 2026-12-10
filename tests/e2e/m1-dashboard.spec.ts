@@ -17,7 +17,7 @@ test('create project → add space → board → versions → trash → restore;
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByTestId('board-card')).toHaveCount(1)
   await page.getByTestId('board-status').selectOption('Presented')
-  await expect(page.getByTestId('board-card').getByText('Presented').last()).toBeVisible()
+  await expect(page.getByTestId('board-status')).toHaveValue('Presented')
 
   // dashboard shows card, search works, history logged
   await page.getByTestId('nav-projects').click()

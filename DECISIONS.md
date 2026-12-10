@@ -17,3 +17,6 @@ Logged as they are made. "D-n" ids match PLAN.md where applicable.
 | D-11 | Trash = soft delete (`deleted_at`); purge of items older than 30 days runs at startup. Deleting forever cascades via foreign keys. | Matches the 30-day bin requirement without a background service. |
 | D-12 | Autosave: debounced 1.5 s after a change and every 10 s while dirty; a recovery journal file is written before every DB save and cleared after. Startup offers recovery if a journal is newer than the DB copy. | Crash/power-loss recovery. |
 | D-13 | Chromium component updater and background networking disabled. | "Fully offline" requirement: the app makes no network calls. |
+| D-14 | Canvas units are millimetres (Konva layer scaled by px/mm × zoom); rotation is about the element's top-left. | One coordinate system for canvas, PDF (pt), PPTX (EMU) and PSD (px) conversions. |
+| D-15 | Layer groups = segments, ordered by each segment's top-most element. PSD folders and PPTX groups follow the same order; if segments interleave in z-order, exported stacking follows the folder order. | Spec asks for layers "grouped by segment" mirroring PSD structure. |
+| D-16 | Images default to "cover" fit inside their frame; crop is stored as fractions of the source image. | Resolution-independent; survives "replace image". |

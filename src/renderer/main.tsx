@@ -4,3 +4,9 @@ import './styles.css'
 import { App } from './app/App'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+
+// Test/diagnostic hook (read-only use in E2E tests).
+import { useBoard } from './stores/boardStore'
+import { useView } from './stores/viewStore'
+import { useUi } from './stores/uiStore'
+;(window as unknown as { __rds: unknown }).__rds = { useBoard, useView, useUi }
