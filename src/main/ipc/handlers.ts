@@ -11,6 +11,7 @@ import { nowIso } from '../db/util'
 import * as assets from '../db/repos/assets'
 import * as palettes from '../db/repos/palettes'
 import * as brand from '../db/repos/brand'
+import * as imports from '../db/repos/imports'
 import { deleteAsset, importProcessed, readImageFile, replaceImage, scanFolder } from '../library/store'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -20,7 +21,7 @@ type Handlers = { [C in Channel]?: (...args: Parameters<IpcContract[C]>) => Retu
 
 const WRITE_PREFIXES = ['projects:create', 'projects:update', 'projects:duplicate', 'projects:archive', 'spaces:create', 'spaces:update',
   'boards:create', 'boards:save', 'boards:duplicate', 'boards:recover', 'versions:create', 'versions:restore', 'trash:',
-  'assets:import', 'assets:update', 'assets:replace', 'assets:delete', 'assets:markUsed', 'palettes:save', 'palettes:delete', 'brand:save', 'backup:importProject', 'library:importLib']
+  'assets:import', 'assets:update', 'assets:replace', 'assets:delete', 'customSegments:create', 'customSegments:rename', 'customSegments:delete', 'assets:markUsed', 'palettes:save', 'palettes:delete', 'brand:save', 'backup:importProject', 'library:importLib']
 
 export function isWriteChannel(ch: string): boolean {
   return WRITE_PREFIXES.some((p) => ch.startsWith(p))
@@ -86,6 +87,15 @@ export function createHandlers(ctx: AppContext): Handlers {
     'assets:getMany': (ids) => assets.getAssets(db(), ids),
     'assets:readFile': (p) => readImageFile(p),
     'assets:import': (items, target, opts) => importProcessed(db(), ctx.paths, items, target, opts),
+    'assets:batches': () => imports.listBatches(db()),
+    'assets:batchUsage': (id) => { const ids = imports.batchAssetIds(db(), id); return { count: ids.length, boards: imports.boardsUsing(db(), ids) } },
+    'assets:deleteBatch': (id) => imports.batchAssetIds(db(), id).filter((a) => deleteAsset(db(), ctx.paths, a)).length,
+    'assets:usageCount': (ids) => imports.boardsUsing(db(), ids),
+    'assets:deleteMany': (ids) => ids.filter((a) => deleteAsset(db(), ctx.paths, a)).length,
+    'customSegments:list': () => imports.listCustomSegments(db()),
+    'customSegments:create': (name) => imports.createCustomSegment(db(), name),
+    'customSegments:rename': (key, name) => imports.renameCustomSegment(db(), key, name),
+    'customSegments:delete': (key) => imports.deleteCustomSegment(db(), key),
     'assets:update': (id, patch) => assets.updateAsset(db(), id, patch),
     'assets:replace': (id, item) => replaceImage(db(), ctx.paths, id, item),
     'assets:delete': (id) => deleteAsset(db(), ctx.paths, id),

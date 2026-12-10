@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Droplet, ImageDown, Plus, Save, Trash2, X } from 'lucide-react'
 import type { SwatchElement } from '@shared/scene'
 import { makeSwatch } from '@shared/elements'
+import { addColor as addPaletteColor, boardLayout, setPalette } from '@shared/slots'
 import { THEME_DEFS } from '@shared/themes'
 import { isDark, normalizeHex, parseRgb } from '@shared/palette'
 import { pageSizeMm } from '@shared/units'
@@ -60,8 +61,26 @@ export function PalettePanel(): React.JSX.Element {
       toast.success('Palette extracted', palette.slice(0, 6).join('  ').toUpperCase())
     } catch (e) { toast.error('Could not extract colours', (e as Error).message) }
   }
+  /** One colour: replaces the selected swatch, else joins the board palette in its palette section. */
+  const colorToBoard = (hex: string, name: string, i: number): void => {
+    const st = useBoard.getState()
+    if (st.scene.elements.some((e) => e.kind === 'swatch') || boardLayout(st.scene)?.palette) {
+      const selected = st.scene.elements.find((e) => e.kind === 'swatch' && st.selection.includes(e.id))
+      st.replaceScene(addPaletteColor(st.scene, { hex, name }, selected?.id), selected ? 'Replace colour' : 'Add colour')
+      return
+    }
+    const el = makeSwatch(hex, { colorName: name, showHex }); st.add([{ ...el, x: 40 + i * 30, y: 40 }], 'Add swatch')
+  }
   const addToBoard = (): void => {
-    const scene = useBoard.getState().scene; const page = pageSizeMm(scene.orientation)
+    const st = useBoard.getState()
+    // a board palette (or a template palette section) exists → the new palette replaces it in place
+    const replaced = setPalette(st.scene, colors.map((c, i) => ({ hex: c, name: names[i] ?? '' })), { showHex })
+    if (replaced !== st.scene) {
+      st.replaceScene(replaced, 'Replace palette')
+      st.select(replaced.elements.filter((e) => e.kind === 'swatch').map((e) => e.id))
+      return
+    }
+    const scene = st.scene; const page = pageSizeMm(scene.orientation)
     const d = 22, gap = 9, total = colors.length * d + (colors.length - 1) * gap
     const groupId = nanoid(8)
     const els = colors.map((c, i) => makeSwatch(c, { x: (page.w - total) / 2 + i * (d + gap), y: 40, w: d, h: d, groupId, showHex, colorName: names[i] ?? '' }))
@@ -74,8 +93,8 @@ export function PalettePanel(): React.JSX.Element {
       <div className="flex flex-wrap gap-1.5">
         {colors.map((c, i) => (
           <div key={`${c}-${i}`} className="group relative">
-            <Tip label={`${names[i] ? `${names[i]} · ` : ''}${c.toUpperCase()} — click to add`}>
-              <button data-testid="palette-color" onClick={() => { const el = makeSwatch(c, { colorName: names[i] ?? '', showHex }); useBoard.getState().add([{ ...el, x: 40 + i * 30, y: 40 }], 'Add swatch') }}
+            <Tip label={`${names[i] ? `${names[i]} · ` : ''}${c.toUpperCase()} — click to add to the board palette (replaces the selected swatch)`}>
+              <button data-testid="palette-color" onClick={() => colorToBoard(c, names[i] ?? '', i)}
                 className="grid size-10 place-items-center rounded-full border border-line text-[8px] font-semibold" style={{ background: c, color: isDark(c) ? '#fff' : '#000' }}>{c.slice(1).toUpperCase()}</button>
             </Tip>
             <button aria-label="Remove colour" onClick={() => { setColors(colors.filter((_, j) => j !== i)); setNames(names.filter((_, j) => j !== i)) }}
@@ -107,7 +126,7 @@ export function PalettePanel(): React.JSX.Element {
         </div>
       )}
       <div className="flex gap-1.5">
-        <Button size="sm" variant="primary" className="flex-1" disabled={colors.length < 1} onClick={addToBoard} data-testid="palette-to-board">Add palette to board</Button>
+        <Button size="sm" variant="primary" className="flex-1" disabled={colors.length < 1} onClick={addToBoard} data-testid="palette-to-board">{swatches.length ? 'Replace board palette' : 'Add palette to board'}</Button>
         <Tip label="Save as custom palette"><Button size="sm" aria-label="Save palette" onClick={async () => {
           const name = await promptDialog({ title: 'Save palette', initial: 'My palette', confirmLabel: 'Save' }); if (name) { await api('palettes:save', { name, colors }); saved.reload(); toast.success('Palette saved') }
         }}><Save /></Button></Tip>

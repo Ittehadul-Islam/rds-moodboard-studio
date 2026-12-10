@@ -8,6 +8,41 @@ import { toast } from '@renderer/components/ui/toast'
 import { confirmDialog } from '@renderer/components/ui/confirm'
 import { cn } from '@renderer/lib/utils'
 import { runTemplate } from './themeFlow'
+import { X } from 'lucide-react'
+import { MAX_CUSTOM_SECTIONS } from '@shared/templates'
+import { addSectionToBoard, createCustomSegment, removeSectionFromBoard, useCustomSegments } from '@renderer/features/library/customSegments'
+
+/** Custom sections on this page: the template squeezes one of its own groups to make room, keeping its composition. */
+function CustomSections(): React.JSX.Element | null {
+  const current = useBoard((s) => s.scene.templateId)
+  const onPage = useBoard((s) => s.scene.customSections)
+  const list = useCustomSegments((s) => s.list)
+  if (!current) return null
+  const free = list.filter((c) => !onPage.some((x) => x.key === c.key))
+  return (
+    <div className="mt-2.5 border-t border-line pt-2" data-testid="tpl-sections">
+      <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-ink-3">Custom sections</div>
+      <div className="flex flex-wrap gap-1">
+        {onPage.map((c) => (
+          <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-brass-soft py-0.5 pl-2 pr-1 text-[11.5px]" data-testid={`tpl-section-${c.key}`}>{c.name}
+            <button aria-label={`Remove ${c.name} section`} className="grid size-4 place-items-center rounded-full hover:bg-paper-2 [&_svg]:size-3" onClick={() => void removeSectionFromBoard(c)}><X /></button></span>
+        ))}
+      </div>
+      {onPage.length < MAX_CUSTOM_SECTIONS && (
+        <select data-testid="tpl-add-section" value="" className="mt-1.5 h-7 w-full rounded-md border border-line bg-card px-2 text-[12px]"
+          onChange={async (e) => {
+            const v = e.target.value
+            const seg = v === '__new' ? await createCustomSegment() : list.find((c) => c.key === v)
+            if (seg) addSectionToBoard(seg)
+          }}>
+          <option value="">+ Add a section to this page…</option>
+          {free.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+          <option value="__new">New custom segment…</option>
+        </select>
+      )}
+    </div>
+  )
+}
 
 /** Tiny wireframe preview of a template's slots. */
 function Thumb({ tpl, orientation }: { tpl: TemplateDef; orientation: 'portrait' | 'landscape' }): React.JSX.Element {
@@ -48,6 +83,7 @@ export function TemplatePanel(): React.JSX.Element {
         ))}
       </div>
       <div className="mt-2"><Switch checked={fill} onChange={setFill} label="Fill empty slots from library" /></div>
+      <CustomSections />
     </div>
   )
 }

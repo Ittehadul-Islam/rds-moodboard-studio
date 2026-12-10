@@ -2,13 +2,13 @@ import { z } from 'zod'
 
 /** Segment = top-level grouping used for layers panel, PSD folders and PPTX groups. */
 export const SEGMENTS = [
-  'background', 'inspiration', 'palette', 'materials', 'furniture', 'lighting', 'decor', 'text', 'ornament', 'logo', 'branding'
+  'background', 'inspiration', 'palette', 'materials', 'furniture', 'lighting', 'decor', 'text', 'ornament', 'logo', 'branding', 'custom'
 ] as const
 export type Segment = (typeof SEGMENTS)[number]
 
 export const SEGMENT_LABEL: Record<Segment, string> = {
   background: 'Background', inspiration: 'Inspiration', palette: 'Palette', materials: 'Materials', furniture: 'Furniture',
-  lighting: 'Lighting', decor: 'Decor', text: 'Text', ornament: 'Ornaments', logo: 'Logo', branding: 'Title Block'
+  lighting: 'Lighting', decor: 'Decor', text: 'Text', ornament: 'Ornaments', logo: 'Logo', branding: 'Title Block', custom: 'Custom'
 }
 
 export const MaskSchema = z.enum(['none', 'rect', 'circle', 'arch'])
@@ -114,6 +114,25 @@ export type BoardElement = z.infer<typeof ElementSchema>
 
 export const GroupSchema = z.object({ id: z.string(), name: z.string() })
 
+/** A template slot as stored on the board (so placing/replacing items can target it later). */
+export const SlotRecSchema = z.object({
+  id: z.string(),
+  role: z.string(),
+  /** custom section key for role "custom" */
+  key: z.string().optional(),
+  x: z.number(), y: z.number(), w: z.number(), h: z.number(),
+  mask: MaskSchema.optional(),
+  label: z.boolean().optional(),
+  radius: z.number().optional()
+})
+export type SlotRec = z.infer<typeof SlotRecSchema>
+export const PaletteAreaSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), d: z.number(), shape: z.enum(['circle', 'rect']), hex: z.boolean(), names: z.boolean().optional() })
+export type PaletteArea = z.infer<typeof PaletteAreaSchema>
+export const LayoutSchema = z.object({ slots: z.array(SlotRecSchema), palette: PaletteAreaSchema.nullable() })
+export type Layout = z.infer<typeof LayoutSchema>
+export const CustomSectionSchema = z.object({ key: z.string(), name: z.string() })
+export type CustomSection = z.infer<typeof CustomSectionSchema>
+
 export const SCENE_SCHEMA_VERSION = 1
 export const SceneSchema = z.object({
   schemaVersion: z.literal(SCENE_SCHEMA_VERSION),
@@ -124,7 +143,11 @@ export const SceneSchema = z.object({
   title: z.object({
     project: z.string(), client: z.string(), space: z.string(), style: z.string(), date: z.string(), designer: z.string(), revision: z.string()
   }).partial().default({}),
-  templateId: z.string().nullable().default(null)
+  templateId: z.string().nullable().default(null),
+  /** slots + palette area of the applied template (null = free layout, or a board made before slots were stored) */
+  layout: LayoutSchema.nullable().default(null),
+  /** user-added custom sections the template makes room for */
+  customSections: z.array(CustomSectionSchema).default([])
 })
 export type Scene = z.infer<typeof SceneSchema>
 

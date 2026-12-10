@@ -1,13 +1,14 @@
 import { nanoid } from 'nanoid'
-import type { BoardElement, ImageElement, Mask, Scene, SwatchElement, TextElement } from './scene'
+import type { BoardElement, CustomSection, ImageElement, Layout, Mask, Scene, SwatchElement, TextElement } from './scene'
 import { makeOrnament, makeShape, makeSwatch, makeText } from './elements'
 import { fitContain } from './geometry'
 import { pageSizeMm, type Orientation } from './units'
 import type { ThemeDef } from './themes'
 
 /** What a slot accepts. Matched against an image element's segment + meta.category ("segment/category/sub"). */
-export type SlotRole = 'hero' | 'inspiration' | 'furniture' | 'lighting' | 'decor' | 'materials' | 'flooring' | 'wall' | 'ceiling' | 'fabric' | 'finish' | 'key' | 'logo'
-export interface Slot { role: SlotRole; x: number; y: number; w: number; h: number; mask?: Mask; label?: boolean; radius?: number }
+export type SlotRole = 'hero' | 'inspiration' | 'furniture' | 'lighting' | 'decor' | 'materials' | 'flooring' | 'wall' | 'ceiling' | 'fabric' | 'finish' | 'key' | 'logo' | 'custom'
+/** `id` is stable for a given template + custom sections; `key` names the custom section of a "custom" slot. */
+export interface Slot { id?: string; role: SlotRole; key?: string; x: number; y: number; w: number; h: number; mask?: Mask; label?: boolean; radius?: number }
 export interface TemplateLayout { statics: BoardElement[]; slots: Slot[]; palette: { x: number; y: number; w: number; d: number; shape: 'circle' | 'rect'; hex: boolean; names?: boolean } | null; background: string }
 export interface TemplateDef { id: string; name: string; description: string; build: (o: Orientation, t: ThemeDef, title: Scene['title']) => TemplateLayout }
 
@@ -16,11 +17,15 @@ export const BOTTOM_RESERVE = 22
 /** id prefix for template-generated statics (so re-applying a template replaces them) */
 export const TPL_PREFIX = 'tpl-'
 export const isTemplateStatic = (e: { id: string }): boolean => e.id.startsWith(TPL_PREFIX)
-const tid = (): string => `${TPL_PREFIX}${nanoid(8)}`
+// statics get ids that are stable across rebuilds of the same template (tpl-1, tpl-2, …), so a re-layout can
+// move them without losing the user's edits to their text or colour
+let tplSeq = 0
+const tid = (): string => `${TPL_PREFIX}${++tplSeq}`
 
-export function roleAccepts(role: SlotRole, el: ImageElement): boolean {
+export function roleAccepts(role: SlotRole, el: ImageElement, key?: string): boolean {
   const [seg = el.segment, cat = '', sub = ''] = el.meta.category ? el.meta.category.split('/') : [el.segment]
   switch (role) {
+    case 'custom': return seg === 'custom' && (!key || cat === key)
     case 'hero': case 'inspiration': return seg === 'inspiration'
     case 'furniture': return seg === 'furniture'
     case 'lighting': return seg === 'lighting'
@@ -38,11 +43,12 @@ export function roleAccepts(role: SlotRole, el: ImageElement): boolean {
 // specific roles are filled before generic ones so items land in the most meaningful slot
 const ROLE_FAMILY: Record<SlotRole, 'object' | 'material' | 'image' | 'logo'> = {
   hero: 'image', inspiration: 'image', ceiling: 'image', furniture: 'object', lighting: 'object', decor: 'object', key: 'object',
-  materials: 'material', flooring: 'material', wall: 'material', fabric: 'material', finish: 'material', logo: 'logo'
+  materials: 'material', flooring: 'material', wall: 'material', fabric: 'material', finish: 'material', logo: 'logo', custom: 'logo'
 }
-const family = (seg: string): 'object' | 'material' | 'image' | null =>
+export const slotFamily = (role: SlotRole): 'object' | 'material' | 'image' | 'logo' => ROLE_FAMILY[role]
+export const family = (seg: string): 'object' | 'material' | 'image' | null =>
   seg === 'furniture' || seg === 'lighting' || seg === 'decor' ? 'object' : seg === 'materials' ? 'material' : seg === 'inspiration' ? 'image' : null
-const ROLE_ORDER: SlotRole[] = ['logo', 'hero', 'ceiling', 'fabric', 'flooring', 'wall', 'finish', 'lighting', 'furniture', 'decor', 'materials', 'inspiration', 'key']
+export const ROLE_ORDER: SlotRole[] = ['logo', 'custom', 'hero', 'ceiling', 'fabric', 'flooring', 'wall', 'finish', 'lighting', 'furniture', 'decor', 'materials', 'inspiration', 'key']
 
 // ---------- building blocks ----------
 type B = { x: number; y: number; w: number; h: number }
@@ -233,6 +239,67 @@ function shade(hex: string, amt: number): string {
 }
 export const templateById = (id: string): TemplateDef | undefined => TEMPLATES.find((t) => t.id === id)
 
+export const MAX_CUSTOM_SECTIONS = 3
+const DONOR_SKIP = new Set<SlotRole>(['hero', 'inspiration', 'logo', 'ceiling', 'custom'])
+
+/**
+ * Build a template's layout with stable ids, making room for custom sections: the template's largest item
+ * section (by area; not hero/inspiration) shares its band with the new sections — its cells narrow and the custom
+ * sections take the remaining columns on the same rows, with a heading styled like the section's own. Everything
+ * else on the page keeps its place, so the composition stays as designed.
+ */
+export function buildLayout(tpl: TemplateDef, o: Orientation, t: ThemeDef, ti: Scene['title'], extras: CustomSection[] = []): TemplateLayout {
+  tplSeq = 0
+  const L = tpl.build(o, t, ti)
+  L.slots = L.slots.map((sl, i) => ({ ...sl, id: `s${i}` }))
+  if (extras.length) addCustomSections(L, extras.slice(0, MAX_CUSTOM_SECTIONS), t)
+  return L
+}
+
+function addCustomSections(L: TemplateLayout, extras: CustomSection[], t: ThemeDef): void {
+  // contiguous runs of the same role = one section (each template builds a section with one grid() call)
+  const groups: Slot[][] = []
+  for (const sl of L.slots) { const g = groups[groups.length - 1]; if (g && g[0]!.role === sl.role) g.push(sl); else groups.push([sl]) }
+  const area = (g: Slot[]): number => g.reduce((a, s) => a + s.w * s.h, 0)
+  const donor = groups.filter((g) => !DONOR_SKIP.has(g[0]!.role) && !g.some((s) => s.mask === 'circle')).sort((a, b) => area(b) - area(a))[0]
+  if (!donor) return
+  const r = (v: number): number => Math.round(v * 100) / 100
+  const rows = [...new Set(donor.map((s) => r(s.y)))].sort((a, b) => a - b).map((y) => donor.filter((s) => r(s.y) === y).sort((a, b) => a.x - b.x))
+  const c = Math.max(...rows.map((row) => row.length))
+  const first = rows[0]!
+  const g = first.length > 1 ? first[1]!.x - first[0]!.x - first[0]!.w : 3
+  const x0 = Math.min(...donor.map((s) => s.x)), x1 = Math.max(...donor.map((s) => s.x + s.w)), y0 = Math.min(...donor.map((s) => s.y))
+  const k = extras.length, m = c >= 4 ? 2 : 1, sg = Math.max(g, 6)
+  const cell = (x1 - x0 - (c - 1) * g - k * (m - 1) * g - k * sg) / (c + k * m)
+  for (const row of rows) row.forEach((s, j) => { s.x = x0 + j * (cell + g); s.w = cell })
+  const dx1 = x0 + c * cell + (c - 1) * g
+  // the section's heading: a template text just above the band, starting at (or before) its left edge
+  const head = L.statics.find((e): e is TextElement => e.kind === 'text' && e.y + e.h <= y0 + 1 && e.y + e.h >= y0 - 12 && e.x <= x0 + 6 && e.x + e.w > x0 + 6)
+  if (head) {
+    if (head.align === 'center') { head.x = x0; head.w = dx1 - x0 } else head.w = Math.max(10, Math.min(head.w, dx1 - head.x))
+  }
+  const secW = m * cell + (m - 1) * g
+  extras.forEach((ex, i) => {
+    const sx = dx1 + sg + i * (secW + sg)
+    for (const row of rows) for (let col = 0; col < m; col++) {
+      L.slots.push({ id: `c-${ex.key}-${r(row[0]!.y)}-${col}`, role: 'custom', key: ex.key, x: sx + col * (cell + g), y: row[0]!.y, w: cell, h: row[0]!.h, label: row[0]!.label, mask: row[0]!.mask, radius: row[0]!.radius })
+    }
+    const text = ex.name.toUpperCase()
+    const base = head ? { y: head.y, h: head.h, size: head.fontSize, ls: head.letterSpacing } : { y: y0 - 6, h: 4.5, size: 3.6, ls: 0.6 }
+    const size = Math.max(2.2, Math.min(base.size, secW / Math.max(1, text.length) / 0.8))
+    const el = head
+      ? { ...head, id: `${TPL_PREFIX}c-${ex.key}`, name: ex.name, text, x: sx, y: base.y, w: secW, h: base.h, fontSize: size, letterSpacing: base.ls * (size / base.size), align: 'left' as const }
+      : heading(text, { x: sx, y: base.y, w: secW, h: base.h }, t, 'left', size)
+    L.statics.push({ ...el, id: `${TPL_PREFIX}c-${ex.key}`, name: ex.name })
+  })
+}
+
+/** Store a layout on the board. */
+export const layoutRecord = (L: TemplateLayout): Layout => ({
+  slots: L.slots.map((s, i) => ({ id: s.id ?? `s${i}`, role: s.role, key: s.key, x: s.x, y: s.y, w: s.w, h: s.h, mask: s.mask, label: s.label, radius: s.radius })),
+  palette: L.palette
+})
+
 /** Fit an image element into a slot: materials/inspiration fill (cover), objects keep aspect (contain) and sit centred. */
 export function fitIntoSlot(el: ImageElement, slot: Slot, aspect: number | null): ImageElement {
   const labelH = slot.label ? Math.min(7, slot.h * 0.22) : 0
@@ -248,6 +315,17 @@ export function fitIntoSlot(el: ImageElement, slot: Slot, aspect: number | null)
   }
 }
 
+/** Lay a palette (1–8 colours) out in a template's palette area, reusing existing swatch ids and group. */
+export function paletteSwatches(colors: { hex: string; name: string }[], area: NonNullable<TemplateLayout['palette']>, prev: SwatchElement[] = []): SwatchElement[] {
+  const n = colors.length
+  if (!n) return []
+  const d = Math.min(area.d, (area.w - (n - 1) * 3) / n)
+  const gap = n > 1 ? Math.min(12, (area.w - n * d) / (n - 1)) : 0
+  const x0 = area.x + (area.w - (n * d + (n - 1) * gap)) / 2
+  const gid = prev[0]?.groupId ?? nanoid(8)
+  return colors.map((c, i) => makeSwatch(c.hex, { id: prev[i]?.id ?? nanoid(10), x: x0 + i * (d + gap), y: area.y, w: d, h: d, shape: area.shape, showHex: area.hex, showName: area.names !== false, colorName: c.name, groupId: gid }))
+}
+
 export interface ArrangeResult { scene: Scene; placed: number; unplaced: string[]; emptySlots: Slot[] }
 
 /**
@@ -255,14 +333,14 @@ export interface ArrangeResult { scene: Scene; placed: number; unplaced: string[
  * and auto-arrange image items into matching slots. Items that don't fit stay where they are.
  */
 export function applyTemplate(scene: Scene, tpl: TemplateDef, theme: ThemeDef, aspectOf: (assetId: string) => number | null, opts: { paletteFromTheme?: boolean } = {}): ArrangeResult {
-  const L = tpl.build(scene.orientation, theme, scene.title)
+  const L = buildLayout(tpl, scene.orientation, theme, scene.title, scene.customSections)
   const keep = scene.elements.filter((e) => !isTemplateStatic(e))
   const images = keep.filter((e): e is ImageElement => e.kind === 'image' && e.segment !== 'logo' && !e.locked)
   const assigned = new Map<string, ImageElement>()
   const emptySlots: Slot[] = []
   const order = [...L.slots].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role))
   for (const slot of order) {
-    const el = images.find((i) => !assigned.has(i.id) && roleAccepts(slot.role, i))
+    const el = images.find((i) => !assigned.has(i.id) && roleAccepts(slot.role, i, slot.key))
     if (el) { assigned.set(el.id, fitIntoSlot(el, slot, aspectOf(el.assetId))) } else emptySlots.push(slot)
   }
   // second pass: leftovers take any free slot of the same family (objects ↔ object slots, materials ↔ material slots)
@@ -279,11 +357,7 @@ export function applyTemplate(scene: Scene, tpl: TemplateDef, theme: ThemeDef, a
   const others = keep.filter((e) => e.kind !== 'swatch')
   if (L.palette) {
     const colors = opts.paletteFromTheme || swatches.length === 0 ? theme.palette.map((p) => ({ hex: p.hex, name: p.name })) : swatches.map((s) => ({ hex: s.color, name: s.colorName }))
-    const n = colors.length, d = Math.min(L.palette.d, (L.palette.w - (n - 1) * 3) / n)
-    const gap = n > 1 ? Math.min(12, (L.palette.w - n * d) / (n - 1)) : 0
-    const x0 = L.palette.x + (L.palette.w - (n * d + (n - 1) * gap)) / 2
-    const gid = swatches[0]?.groupId ?? nanoid(8)
-    swatches = colors.map((c, i) => makeSwatch(c.hex, { id: swatches[i]?.id ?? nanoid(10), x: x0 + i * (d + gap), y: L.palette!.y, w: d, h: d, shape: L.palette!.shape, showHex: L.palette!.hex, showName: L.palette!.names !== false, colorName: c.name, groupId: gid }))
+    swatches = paletteSwatches(colors, L.palette, swatches)
   }
   const statics = L.statics
   const elements: BoardElement[] = [
@@ -295,7 +369,7 @@ export function applyTemplate(scene: Scene, tpl: TemplateDef, theme: ThemeDef, a
   const groups = [...scene.groups.filter((g) => elements.some((e) => e.groupId === g.id))]
   if (swatches[0]?.groupId && !groups.some((g) => g.id === swatches[0]!.groupId)) groups.push({ id: swatches[0]!.groupId!, name: 'Palette' })
   return {
-    scene: { ...scene, background: L.background, templateId: tpl.id, elements, groups },
+    scene: { ...scene, background: L.background, templateId: tpl.id, elements, groups, layout: layoutRecord(L) },
     placed: assigned.size, unplaced: images.filter((i) => !assigned.has(i.id)).map((i) => i.id), emptySlots
   }
 }
@@ -310,7 +384,7 @@ const PRIORITY: Record<'furniture' | 'lighting' | 'decor', string[]> = {
 const CLASSIC = new Set(['Art Deco', 'Luxury', 'Modern Classic', 'Neo-classical', 'Bohemian'])
 /** Styles to try after the theme's own name (matches the bundled placeholder variants). */
 export const styleFallbacks = (theme: string): string[] => (CLASSIC.has(theme) ? ['Art Deco', 'Luxury'] : ['Modern', 'Modern Natural'])
-export function suggestionQuery(role: SlotRole, theme: ThemeDef, n = 0): { segment: string; category?: string; subcategory?: string; style?: string } {
+export function suggestionQuery(role: SlotRole, theme: ThemeDef, n = 0, key?: string): { segment: string; category?: string; subcategory?: string; style?: string } {
   const mat = theme.materials
   const obj = (seg: 'furniture' | 'lighting' | 'decor'): { segment: string; category: string; style: string } => ({ segment: seg, category: PRIORITY[seg][n % PRIORITY[seg].length]!, style: theme.name })
   switch (role) {
@@ -326,5 +400,6 @@ export function suggestionQuery(role: SlotRole, theme: ThemeDef, n = 0): { segme
     case 'fabric': return { segment: 'materials', category: 'fabrics' }
     case 'finish': return { segment: 'materials', category: mat.find((m) => ['cabinet-finish', 'handles', 'glass', 'marble'].includes(m[1]))?.[1] ?? 'marble' }
     case 'logo': return { segment: 'logo' }
+    case 'custom': return { segment: 'custom', category: key }
   }
 }

@@ -57,9 +57,10 @@ export function applyTheme(scene: Scene, t: ThemeDef, opts: ThemeApplyOptions, a
 export function suggestionPlan(emptySlots: Slot[], t: ThemeDef, max = 40): { slot: Slot; query: ReturnType<typeof suggestionQuery> }[] {
   const seen = new Map<string, number>()
   return emptySlots.filter((s) => s.role !== 'logo').slice(0, max).map((slot) => {
-    const n = seen.get(slot.role) ?? 0
-    seen.set(slot.role, n + 1)
-    return { slot, query: suggestionQuery(slot.role, t, n) }
+    const rk = `${slot.role}:${slot.key ?? ''}`
+    const n = seen.get(rk) ?? 0
+    seen.set(rk, n + 1)
+    return { slot, query: suggestionQuery(slot.role, t, n, slot.key) }
   })
 }
 

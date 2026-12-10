@@ -10,7 +10,7 @@ describe('migrations', () => {
     const db = openDatabase(':memory:')
     expect(schemaVersion(db)).toBe(LATEST_SCHEMA_VERSION)
     const tables = (db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as { name: string }[]).map((r) => r.name)
-    for (const t of ['projects', 'spaces', 'boards', 'board_versions', 'assets', 'asset_usage', 'palettes', 'brand_kit', 'recent_history', 'settings']) expect(tables).toContain(t)
+    for (const t of ['projects', 'spaces', 'boards', 'board_versions', 'assets', 'asset_usage', 'palettes', 'brand_kit', 'recent_history', 'settings', 'import_batches', 'custom_segments']) expect(tables).toContain(t)
   })
 
   it('is idempotent on reopen and preserves data', () => {

@@ -65,6 +65,16 @@ CREATE VIRTUAL TABLE assets_fts USING fts5(asset_id UNINDEXED, name, code, suppl
 INSERT INTO assets_fts (asset_id, name, code, supplier, tags, category, style)
   SELECT id, name, code, supplier, tags_json, segment || ' ' || category || ' ' || subcategory, style FROM assets;
 `
+  },
+  {
+    version: 3,
+    name: 'import-batches-custom-segments',
+    sql: `
+ALTER TABLE assets ADD COLUMN import_batch TEXT;
+CREATE INDEX idx_assets_batch ON assets(import_batch);
+CREATE TABLE import_batches (id TEXT PRIMARY KEY, label TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE custom_segments (key TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL);
+`
   }
 ]
 

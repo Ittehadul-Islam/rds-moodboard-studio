@@ -19,6 +19,7 @@ import { LibraryManager } from '@renderer/features/library/LibraryManager'
 import { RecoveryPrompt } from './RecoveryPrompt'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import { ReadOnlyBanner } from './ReadOnlyBanner'
+import { useCustomSegments } from '@renderer/features/library/customSegments'
 
 export function App(): React.JSX.Element {
   const { route, setInfo, setDark, info } = useUi()
@@ -37,6 +38,7 @@ export function App(): React.JSX.Element {
     return window.rds.on('app:openFile', ({ path }) => { void handleOpenedFile(path) })
   }, [info])
   useEffect(() => installBeforeClose(), [])
+  useEffect(() => { if (info) void useCustomSegments.getState().load() }, [info])
   // another PC took over the shared data folder → read-only from now on
   useEffect(() => window.rds.on('app:readOnly', ({ heldBy }) => {
     const ui = useUi.getState()

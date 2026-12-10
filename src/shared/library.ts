@@ -74,6 +74,10 @@ export interface ProcessedImage {
   color: string
 }
 
+/** One import (files, a folder or a paste), so a mistaken import can be removed in one go. */
+export interface ImportBatch { id: string; label: string; createdAt: string; count: number }
+export interface CustomSegment { key: string; name: string }
+
 export interface ImportTarget { segment: Segment; category: string; subcategory?: string; style?: string; attrs?: Record<string, string>; name?: string }
 export interface ImportResult { created: Asset[]; duplicates: { fileName: string; existing: Asset }[]; failed: { fileName: string; error: string }[] }
 

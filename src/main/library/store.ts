@@ -7,6 +7,7 @@ import type { Asset, FolderScanRow, ImportResult, ImportTarget, ProcessedImage }
 import { isImageFile, mapPath, nameFromFile } from '@shared/folderMapper'
 import { resolveInside, type DataPaths } from '../storage/dataFolder'
 import { newId, nowIso } from '../db/util'
+import { startBatch, tagBatch } from '../db/repos/imports'
 import { deleteAssetRow, findBySha, getAsset, insertAsset, updateAsset } from '../db/repos/assets'
 
 export const MAX_FILE_BYTES = 200 * 1024 * 1024
@@ -67,8 +68,12 @@ function removeFiles(paths: DataPaths, a: Pick<Asset, 'fileRel' | 'thumbRel' | '
   for (const f of [resolveInside(paths.library, a.fileRel), resolveInside(paths.thumbs, a.thumbRel), a.previewRel ? resolveInside(paths.thumbs, a.previewRel) : null]) if (f) fs.rmSync(f, { force: true })
 }
 
-export function importProcessed(db: DB, paths: DataPaths, items: ProcessedImage[], target: ImportTarget, opts: { allowDuplicates?: boolean } = {}): ImportResult {
+export function importProcessed(db: DB, paths: DataPaths, items: ProcessedImage[], target: ImportTarget, opts: { allowDuplicates?: boolean; batch?: { id: string; label: string } } = {}): ImportResult {
   const res: ImportResult = { created: [], duplicates: [], failed: [] }
+  if (target.segment === 'custom' && !db.prepare('SELECT 1 FROM custom_segments WHERE key=?').get(target.category)) {
+    return { ...res, failed: items.map((p) => ({ fileName: p.fileName, error: 'Unknown custom segment' })) }
+  }
+  if (opts.batch) startBatch(db, opts.batch.id, opts.batch.label)
   for (const p of items) {
     try {
       validate(p)
@@ -85,6 +90,7 @@ export function importProcessed(db: DB, paths: DataPaths, items: ProcessedImage[
         lastUsedAt: null, createdAt: now, updatedAt: now
       }
       res.created.push(insertAsset(db, a))
+      if (opts.batch) tagBatch(db, id, opts.batch.id)
     } catch (e) {
       res.failed.push({ fileName: p.fileName, error: (e as Error).message })
     }

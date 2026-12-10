@@ -1,4 +1,4 @@
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, AlignLeft, AlignCenter, AlignRight, Lock, Unlock, Group, Ungroup } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, AlignLeft, AlignCenter, AlignRight, Lock, Unlock, Group, Ungroup, Replace } from 'lucide-react'
 import type { BoardElement, ImageElement, Shadow, TextElement } from '@shared/scene'
 import { SEGMENTS, SEGMENT_LABEL } from '@shared/scene'
 import { FONT_FAMILIES } from '@shared/fonts'
@@ -15,6 +15,7 @@ import { useState } from 'react'
 import { TitleBlockSection } from '@renderer/features/brand/TitleBlockSection'
 import { applyBrandToBoard } from '@renderer/features/brand/brandStore'
 import { isBrandElement } from '@shared/brand'
+import { editorExtensions } from './extensions'
 
 const DEFAULT_SHADOW: Shadow = { enabled: true, blur: 6, offsetX: 1.5, offsetY: 2.5, opacity: 0.25, color: '#000000' }
 
@@ -90,6 +91,11 @@ function SingleProps({ el }: { el: BoardElement }): React.JSX.Element {
       <Section title={el.kind === 'image' ? SEGMENT_LABEL[el.segment] : el.kind} right={
         <Button size="iconSm" variant="ghost" aria-label={el.locked ? 'Unlock' : 'Lock'} onClick={() => toggleLock([el.id])}>{el.locked ? <Lock /> : <Unlock />}</Button>}>
         <Input data-testid="prop-name" className="h-8" value={el.name} onChange={(e) => u({ name: e.target.value }, 'name')} />
+        {el.kind === 'image' && editorExtensions.replaceElement && (
+          <Tip label="Swap this item for another from the library — it keeps its place, size and label">
+            <Button size="sm" className="w-full" data-testid="element-replace" disabled={el.locked} onClick={() => editorExtensions.replaceElement?.(el.id)}><Replace />Replace with…</Button>
+          </Tip>
+        )}
         <Row label="Layer group"><Select className="h-7 text-[12px]" value={el.segment} onChange={(e) => u({ segment: e.target.value as BoardElement['segment'] })}>{SEGMENTS.map((s) => <option key={s} value={s}>{SEGMENT_LABEL[s]}</option>)}</Select></Row>
       </Section>
       <Section title="Position & size">

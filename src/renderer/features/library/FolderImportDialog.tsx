@@ -10,7 +10,8 @@ import { Button } from '@renderer/components/ui/button'
 import { Select } from '@renderer/components/ui/input'
 import { toast } from '@renderer/components/ui/toast'
 import { cn } from '@renderer/lib/utils'
-import { importPaths } from './importer'
+import { importPaths, newBatch } from './importer'
+import { deleteBatch } from './libraryDelete'
 
 type Row = FolderScanRow & { include: boolean }
 const keyOf = (r: Row): string => JSON.stringify([r.mapping.segment, r.mapping.category, r.mapping.subcategory, r.mapping.style, r.mapping.attrs])
@@ -35,13 +36,15 @@ export function FolderImportDialog({ open, onOpenChange }: { open: boolean; onOp
   }, [rows])
   const doImport = async (): Promise<void> => {
     const total = groups.reduce((n, g) => n + g.length, 0); let done = 0, created = 0
+    // the whole folder tree is one import, so it can be removed in one go (Library → Recent imports)
+    const batch = newBatch(`Folder “${(root ?? '').split(/[\\/]/).filter(Boolean).pop() ?? 'library'}” (${total} images)`)
     for (const g of groups) {
       const m = g[0]!.mapping
       const target: ImportTarget = { segment: m.segment, category: m.category, subcategory: m.subcategory, style: m.style, attrs: m.attrs }
-      const res = await importPaths(g.map((r) => r.absPath), target, (d) => setBusy(`Importing ${done + d}/${total}…`))
+      const res = await importPaths(g.map((r) => r.absPath), target, (d) => setBusy(`Importing ${done + d}/${total}…`), batch)
       done += g.length; created += res.result.created.length
     }
-    setBusy(null); toast.success('Library import finished', `${created} new item${created === 1 ? '' : 's'} added.`); onOpenChange(false); setRows([]); setRoot(null)
+    setBusy(null); toast.success('Library import finished', `${created} new item${created === 1 ? '' : 's'} added.`, created ? { label: 'Undo import', run: () => void deleteBatch(batch) } : undefined); onOpenChange(false); setRows([]); setRoot(null)
   }
   const unmatched = rows.filter((r) => r.include && r.mapping.confidence < 2).length
   const allSel = [...sel]

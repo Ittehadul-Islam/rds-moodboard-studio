@@ -12,6 +12,7 @@ import { newId, nowIso } from '../db/util'
 import { openZip, safeRel, writeZip, type ZipEntryIn } from './zip'
 import { resolveInside } from '../storage/dataFolder'
 import { deleteAsset } from '../library/store'
+import { listCustomSegments, mergeCustomSegments } from '../db/repos/imports'
 import { z } from 'zod'
 import { SEGMENTS } from '@shared/scene'
 
@@ -19,7 +20,7 @@ export const RDSMOOD_FORMAT = 'rdsmood'
 export const RDSMOOD_VERSION = 1
 type Row = Record<string, unknown>
 interface Manifest { format: string; version: number; appVersion: string; exportedAt: string; projectName: string }
-interface ProjectData { project: Row; spaces: Row[]; boards: Row[]; versions: Row[]; assets: Asset[] }
+interface ProjectData { project: Row; spaces: Row[]; boards: Row[]; versions: Row[]; assets: Asset[]; customSegments?: { key: string; name: string }[] }
 
 const all = (db: DB, sql: string, ...p: unknown[]): Row[] => db.prepare(sql).all(...p) as Row[]
 const str = z.string().max(2000)
@@ -77,7 +78,8 @@ export async function exportProject(db: DB, paths: DataPaths, projectId: string,
   const versions = all(db, `SELECT * FROM board_versions WHERE board_id IN (${boards.map(() => '?').join(',') || "''"})`, ...boards.map((b) => b.id))
   const assets = projectAssets(db, { project, spaces, boards, versions })
   const manifest: Manifest = { format: RDSMOOD_FORMAT, version: RDSMOOD_VERSION, appVersion, exportedAt: nowIso(), projectName: String(project.name) }
-  const data: ProjectData = { project, spaces, boards, versions, assets }
+  const usedCustom = new Set(assets.filter((a) => a.segment === 'custom').map((a) => a.category))
+  const data: ProjectData = { project, spaces, boards, versions, assets, customSegments: listCustomSegments(db).filter((c) => usedCustom.has(c.key)) }
   const { missing } = await writeZip(out, [
     { name: 'manifest.json', data: JSON.stringify(manifest, null, 2) },
     { name: 'project.json', data: JSON.stringify(data) },
@@ -133,6 +135,7 @@ export async function importProject(db: DB, paths: DataPaths, file: string): Pro
     if (m.version > RDSMOOD_VERSION) throw new Error('This backup was made by a newer version of RDS Moodboard Studio. Please update the app.')
     const d = await zip.readJson<ProjectData>('project.json')
     if (!d || typeof d !== 'object' || !d.project || !Array.isArray(d.spaces) || !Array.isArray(d.boards) || !Array.isArray(d.versions) || !Array.isArray(d.assets)) throw new Error('This project backup is damaged.')
+    if (Array.isArray(d.customSegments)) mergeCustomSegments(db, d.customSegments.filter((c) => c && typeof c.key === 'string' && typeof c.name === 'string'))
     const { map, added, reused, addedIds } = await mergeAssets(db, paths, zip, d.assets)
     const exists = !!db.prepare('SELECT 1 FROM projects WHERE id=?').get(d.project.id)
     const ids = new Map<string, string>()

@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { openDatabase } from './db/connection'
+import { syncCustomSegments } from './db/repos/imports'
+import { setCustomSegments } from '@shared/taxonomy'
 import { purgeTrash } from './db/repos/trash'
 import { seedPlaceholders } from './library/seed'
 import type { AppContext } from './context'
@@ -32,6 +34,7 @@ export function openDataDir(base: Pick<AppContext, 'configFile' | 'config' | 've
   const readOnly = !lock.ok
   const db = readOnly && !fs.existsSync(paths.db) ? openDatabase(':memory:') : openDatabase(paths.db, { readonly: readOnly })
   if (!readOnly) { purgeTrash(db); seedPlaceholders(db, paths) }
+  try { syncCustomSegments(db) } catch { setCustomSegments([]) } // read-only copy of an older database: no custom segments yet
   return {
     ...base, db, paths, readOnly,
     lockHeldBy: lock.ok ? null : `${lock.heldBy.host === os.hostname() ? 'another window on this PC' : lock.heldBy.host}`

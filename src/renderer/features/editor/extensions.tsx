@@ -9,5 +9,7 @@ export interface EditorExtensions {
   toolbarRight?: (board: BoardMeta, canvas: RefObject<CanvasHandle | null>) => ReactNode
   pasteExternal?: (e: ClipboardEvent, canvas: CanvasHandle | null) => boolean
   onDrop?: (e: React.DragEvent, payload: DragPayload | null, pagePt: { x: number; y: number }) => Promise<void> | void
+  /** open the library pop-up to swap the item an image element shows */
+  replaceElement?: (elementId: string) => void
 }
 export const editorExtensions: EditorExtensions = {}

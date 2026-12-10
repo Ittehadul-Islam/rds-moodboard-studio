@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, CopyPlus, Group, Lock, Scissors, SquareDashedMousePointer, Trash2, Ungroup } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, ClipboardPaste, Copy, CopyPlus, Group, Lock, Scissors, SquareDashedMousePointer, Trash2, Ungroup, Replace } from 'lucide-react'
 import * as Tabs from '@radix-ui/react-tabs'
 import type { BoardMeta } from '@shared/types'
 import { useBoard } from '@renderer/stores/boardStore'
@@ -33,11 +33,13 @@ export function Editor({ board, onBack, readOnly, onBoardChanged }: { board: Boa
 
   const b = useBoard()
   const hasSel = b.selection.length > 0
+  const single = b.selection.length === 1 ? b.scene.elements.find((e) => e.id === b.selection[0]) : undefined
   const menu: MenuItem[] = [
     { label: 'Cut', icon: <Scissors />, shortcut: 'Ctrl+X', onSelect: b.cut, disabled: !hasSel },
     { label: 'Copy', icon: <Copy />, shortcut: 'Ctrl+C', onSelect: b.copy, disabled: !hasSel },
     { label: 'Paste', icon: <ClipboardPaste />, shortcut: 'Ctrl+V', onSelect: b.paste, disabled: !b.clipboard.length },
     { label: 'Duplicate', icon: <CopyPlus />, shortcut: 'Ctrl+D', onSelect: () => b.duplicate(), disabled: !hasSel },
+    ...(single?.kind === 'image' && ext.replaceElement ? [{ label: 'Replace with…', icon: <Replace />, onSelect: () => ext.replaceElement?.(single.id), disabled: single.locked }] : []),
     { label: 'Bring to front', icon: <ArrowUpToLine />, shortcut: 'Ctrl+Shift+]', onSelect: () => b.reorder('front'), disabled: !hasSel, separatorBefore: true },
     { label: 'Bring forward', icon: <ChevronUp />, shortcut: 'Ctrl+]', onSelect: () => b.reorder('forward'), disabled: !hasSel },
     { label: 'Send backward', icon: <ChevronDown />, shortcut: 'Ctrl+[', onSelect: () => b.reorder('backward'), disabled: !hasSel },

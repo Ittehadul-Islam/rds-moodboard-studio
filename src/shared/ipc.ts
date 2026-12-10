@@ -6,7 +6,7 @@ import type {
   ProjectSummary, Space, SpaceInput, TrashItem
 } from './types'
 import type { Orientation } from './units'
-import type { Asset, AssetMetaPatch, AssetPage, AssetQuery, FolderScanRow, ImportResult, ImportTarget, ProcessedImage } from './library'
+import type { Asset, AssetMetaPatch, AssetPage, AssetQuery, CustomSegment, FolderScanRow, ImportBatch, ImportResult, ImportTarget, ProcessedImage } from './library'
 import type { Palette } from './palette'
 
 export interface AssetUsage { boardId: string; boardName: string; projectName: string }
@@ -68,7 +68,16 @@ export interface IpcContract {
   'assets:list': (q: AssetQuery) => AssetPage
   'assets:getMany': (ids: string[]) => Asset[]
   'assets:readFile': (absPath: string) => { bytes: Uint8Array; fileName: string; ext: string; mime: string }
-  'assets:import': (items: ProcessedImage[], target: ImportTarget, opts?: { allowDuplicates?: boolean }) => ImportResult
+  'assets:import': (items: ProcessedImage[], target: ImportTarget, opts?: { allowDuplicates?: boolean; batch?: { id: string; label: string } }) => ImportResult
+  'assets:batches': () => ImportBatch[]
+  'assets:batchUsage': (batchId: string) => { count: number; boards: number }
+  'assets:deleteBatch': (batchId: string) => number
+  'assets:usageCount': (ids: string[]) => number
+  'assets:deleteMany': (ids: string[]) => number
+  'customSegments:list': () => CustomSegment[]
+  'customSegments:create': (name: string) => CustomSegment
+  'customSegments:rename': (key: string, name: string) => void
+  'customSegments:delete': (key: string) => void
   'assets:update': (id: string, patch: AssetMetaPatch) => Asset
   'assets:replace': (id: string, item: ProcessedImage) => Asset
   'assets:delete': (id: string) => boolean

@@ -75,8 +75,17 @@ export const LIBRARY: LibrarySegment[] = [
     segment: 'inspiration', label: 'Inspiration', aliases: ['hero', 'inspiration images', 'references', 'renders'],
     categories: [{ key: 'hero', label: 'Hero / Render', subs: [], facets: [STYLE] }, { key: 'detail', label: 'Detail', subs: [], facets: [STYLE] }, { key: 'ceiling', label: 'Ceiling', subs: [], facets: [STYLE] }]
   },
-  { segment: 'logo', label: 'Logos', aliases: ['logo', 'branding', 'brand'], categories: [{ key: 'logo', label: 'Logo', subs: [], facets: [] }] }
+  { segment: 'logo', label: 'Logos', aliases: ['logo', 'branding', 'brand'], categories: [{ key: 'logo', label: 'Logo', subs: [], facets: [] }] },
+  // user-defined segments (e.g. "Sanitary Ware"): one category each, filled at runtime from the database
+  { segment: 'custom', label: 'Custom', aliases: ['custom segments', 'custom segment', 'other'], categories: [] }
 ]
+
+/** Register the office's custom segments (key + name) so pickers, folder mapping and exports know them. */
+export function setCustomSegments(list: { key: string; name: string }[]): void {
+  const seg = LIBRARY.find((s) => s.segment === 'custom')!
+  seg.categories = list.map((c) => ({ key: c.key, label: c.name, subs: [], facets: [STYLE] }))
+}
+export const customSegments = (): Category[] => LIBRARY.find((s) => s.segment === 'custom')!.categories
 
 export function findSegment(segment: Segment): LibrarySegment | undefined { return LIBRARY.find((s) => s.segment === segment) }
 export function findCategory(segment: Segment, category: string): Category | undefined { return findSegment(segment)?.categories.find((c) => c.key === category) }
@@ -90,5 +99,6 @@ export function exportFolder(segment: Segment, category: string): string[] {
   const seg = findSegment(segment)
   if (!seg) return []
   const c = seg.categories.find((x) => x.key === category)
+  if (segment === 'custom') return [c?.label ?? (category || seg.label)] // each custom segment is its own folder
   return segment === 'materials' && c ? [seg.label, c.label] : [seg.label]
 }

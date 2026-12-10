@@ -7,6 +7,8 @@ import { processImage } from '@renderer/lib/imageProcess'
 import { useAssets } from '@renderer/stores/assetStore'
 import { toast } from '@renderer/components/ui/toast'
 import { useLibraryEvents } from './libraryEvents'
+import { deleteBatch } from './libraryDelete'
+import { nanoid } from 'nanoid'
 
 export interface ImportOutcome { assets: Asset[]; result: ImportResult }
 
@@ -45,16 +47,24 @@ async function processMany(sources: { name: string; load: () => Promise<{ bytes:
   return { ok, failed }
 }
 
-function report(res: ImportResult, extraFailed: { fileName: string; error: string }[]): void {
+export interface Batch { id: string; label: string }
+export const newBatch = (label: string): Batch => ({ id: nanoid(12), label })
+const pathLabel = (paths: string[], files: number): string => {
+  const name = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() ?? p
+  if (paths.length === 1) return isImageFile(paths[0]!) ? name(paths[0]!) : `Folder “${name(paths[0]!)}” (${files} images)`
+  return `${files} images (${paths.slice(0, 2).map(name).join(', ')}${paths.length > 2 ? ', …' : ''})`
+}
+
+function report(res: ImportResult, extraFailed: { fileName: string; error: string }[], batch: Batch): void {
   const failed = [...extraFailed, ...res.failed]
-  if (res.created.length) toast.success(`Imported ${res.created.length} image${res.created.length === 1 ? '' : 's'}`)
+  if (res.created.length) toast.success(`Imported ${res.created.length} image${res.created.length === 1 ? '' : 's'}`, batch.label, { label: 'Undo import', run: () => void deleteBatch(batch, { ask: false }) })
   if (res.duplicates.length) toast.info(`${res.duplicates.length} already in the library`, res.duplicates.slice(0, 3).map((d) => `${d.fileName} = “${d.existing.name}”`).join('\n'))
   if (failed.length) toast.error(`${failed.length} file${failed.length === 1 ? '' : 's'} could not be imported`, failed.slice(0, 3).map((f) => `${f.fileName}: ${f.error}`).join('\n'))
 }
 
-async function finish(items: ProcessedImage[], failed: { fileName: string; error: string }[], target: ImportTarget): Promise<ImportOutcome> {
-  const result: ImportResult = items.length ? await api('assets:import', items, target) : { created: [], duplicates: [], failed: [] }
-  report(result, failed)
+async function finish(items: ProcessedImage[], failed: { fileName: string; error: string }[], target: ImportTarget, batch: Batch): Promise<ImportOutcome> {
+  const result: ImportResult = items.length ? await api('assets:import', items, target, { batch }) : { created: [], duplicates: [], failed: [] }
+  report(result, failed, batch)
   result.failed = [...failed, ...result.failed]
   const assets = [...result.created, ...result.duplicates.map((d) => d.existing)]
   useAssets.getState().put(assets)
@@ -63,19 +73,20 @@ async function finish(items: ProcessedImage[], failed: { fileName: string; error
 }
 
 /** Import files from disk paths (dialog, Explorer drag-drop, whole folders). */
-export async function importPaths(paths: string[], target: ImportTarget, onProgress?: (d: number, t: number) => void): Promise<ImportOutcome> {
+export async function importPaths(paths: string[], target: ImportTarget, onProgress?: (d: number, t: number) => void, batch?: Batch): Promise<ImportOutcome> {
   const files = await expandPaths(paths)
+  const b = batch ?? newBatch(pathLabel(paths, files.length))
   const { ok, failed } = await processMany(files.map((p) => ({ name: p.split(/[\\/]/).pop() ?? p, load: async () => { const r = await api('assets:readFile', p); return { bytes: r.bytes, mime: r.mime } } })), onProgress)
-  return finish(ok, failed, target)
+  return finish(ok, failed, target, b)
 }
 
 /** Import in-memory files/blobs (clipboard paste, browser File objects without a path). */
-export async function importBlobs(files: (File | Blob)[], target: ImportTarget): Promise<ImportOutcome> {
+export async function importBlobs(files: (File | Blob)[], target: ImportTarget, batch?: Batch): Promise<ImportOutcome> {
   const { ok, failed } = await processMany(files.map((f, i) => ({
     name: f instanceof File && f.name ? f.name : `Pasted image ${new Date().toLocaleString().replace(/[/:]/g, '-')}${i ? ` ${i + 1}` : ''}.${(f.type.split('/')[1] ?? 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg')}`,
     load: async () => ({ bytes: new Uint8Array(await f.arrayBuffer()), mime: f.type })
   })))
-  return finish(ok, failed, target)
+  return finish(ok, failed, target, batch ?? newBatch(files.length === 1 ? `Pasted image ${new Date().toLocaleTimeString()}` : `${files.length} pasted images`))
 }
 
 /** Files from a DOM drop/paste event: prefer real disk paths (Explorer), fall back to blobs. */

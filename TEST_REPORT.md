@@ -5,9 +5,9 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 | Gate | Result |
 |---|---|
 | 1. ESLint (`--max-warnings=0`) + TypeScript strict (main, renderer, tests) | 0 errors, 0 warnings |
-| 2. Unit tests (Vitest, under Electron's Node so better-sqlite3 matches) | **119 passed**, 15 files |
+| 2. Unit tests (Vitest, under Electron's Node so better-sqlite3 matches) | **145 passed**, 17 files |
 | 2. Coverage on core modules (`npm run test:cov`: DB, library, backup, storage, IPC, shared, stores) | **96.9 % lines**, 94.0 % functions, 86.8 % branches |
-| 3. E2E (Playwright for Electron) | **11 passed**, 1.4 min |
+| 3. E2E (Playwright for Electron) | **12 passed**, 1.5 min |
 | 4. Export validators | All 5 formats pass, in tests and in the app after every export |
 | 5. Performance | Drag on 80 items: **55 fps**; slowest export 6.5 s (PDF); 2,000-item library search < 50 ms |
 | 6. Robustness | Covered (see below) |
@@ -20,6 +20,7 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 | main/library (import, thumbnails, dedupe) | 96.1 % | 89.2 % |
 | shared (scene schema, geometry, templates, themes, brand, palette, mapper, bg removal) | 96.9 % | 88.9 % |
 | shared/export (PDF, PSD, PPTX builders + validators) | 96.8 % | 75.6 % |
+| shared/slots + main/db/repos/imports (feedback round 1) | 100 % | 86–89 % |
 | shared/placeholders (procedural art) | 100 % | 97.7 % |
 | renderer/stores (board store with undo/redo) | 86.6 % | 83.8 % |
 
@@ -31,6 +32,8 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 - **Export builders:** PDF (A3 page size, embedded fonts, vector text, Bangla rasterised), PSD (re-read with ag-psd: layer count, names, segment folders), PPTX (unzipped: A3 slide size, object count and names), raster pixel sizes.
 - **Backup:** `.rdsmood` round-trip, copy-on-conflict with new ids, `.rdslib` merge, zip-slip protection; crafted asset ids, non-image files and unknown SQL columns in archives are refused or ignored; deletion never leaves the data folder.
 - **Shared-drive lock:** exclusive create, mtime staleness despite clock skew, takeover detected on refresh.
+- **Slots and custom sections (feedback round 1):** placement priority (drop target, selected, empty, sample, oldest), replace keeps id/slot, palette replace, custom sections for all 6 templates × 2 orientations × 1–3 sections (inside the page, no overlaps, only one group changed), removal restores the layout, legacy boards.
+- **Import batches and custom segments:** batch listing and removal, segment create/dedupe/rename/merge/delete-when-empty, migration v3.
 - **Performance / robustness:** 2,000 assets search and filter (< 50 ms each), corrupt scene JSON, 600-character Bangla names, read-only mode.
 
 ## E2E (Playwright, real Electron app)
@@ -46,6 +49,7 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 10. Offline background removal (JPG → transparent PNG), library file deleted from disk, Bangla text, PDF + PNG export still valid, **zero network attempts** during the session.
 
 11. Edits made just before closing the window are saved.
+12. Feedback round 1: a marble fills the template's materials slot; palette replace in its area; Replace with… keeps the element's place; custom segment created, imported into and added to the page within the template; a whole import batch and a single in-use tile deleted; section removed again.
 
 ## Export timings (single A3 board, 300 DPI)
 | PDF | PNG | JPEG | PSD | PPTX |

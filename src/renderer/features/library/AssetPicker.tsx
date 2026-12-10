@@ -12,9 +12,12 @@ import { cn } from '@renderer/lib/utils'
 import { AssetGrid, useAssetQuery } from './AssetGrid'
 import { importDataTransfer, importPaths, importBlobs } from './importer'
 import { useLibraryEvents } from './libraryEvents'
+import { deleteAssets } from './libraryDelete'
+import { RecentImports } from './RecentImports'
 import { create } from 'zustand'
 
-export interface PickerTarget { segment: Segment; category?: string }
+/** `replaceId`: the pop-up swaps the item this board element shows instead of adding a new one. */
+export interface PickerTarget { segment: Segment; category?: string; replaceId?: string; replaceName?: string }
 export const usePicker = create<{ target: PickerTarget | null; open: (t: PickerTarget) => void; close: () => void }>((set) => ({
   target: null, open: (target) => set({ target }), close: () => set({ target: null })
 }))
@@ -23,7 +26,7 @@ export const usePicker = create<{ target: PickerTarget | null; open: (t: PickerT
  * Floating, non-modal picker next to the sidebar: search, filters, favourites, recently used, + Import,
  * Explorer drag-drop and Ctrl+V paste. Click to add, or drag onto the canvas.
  */
-export function AssetPicker({ onPick }: { onPick: (assets: Asset[]) => void }): React.JSX.Element | null {
+export function AssetPicker({ onPick, onReplace }: { onPick: (assets: Asset[]) => void; onReplace?: (elementId: string, a: Asset) => void }): React.JSX.Element | null {
   const { target, close } = usePicker()
   const removeBg = useImportPrefs((s) => s.removeBg)
   const setRemoveBg = useImportPrefs((s) => s.set)
@@ -35,8 +38,9 @@ export function AssetPicker({ onPick }: { onPick: (assets: Asset[]) => void }): 
   const [mode, setMode] = useState<'all' | 'fav' | 'recent'>('all')
   const [dragOver, setDragOver] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [importsOpen, setImportsOpen] = useState(false)
 
-  useEffect(() => { setCategory(target?.category ?? ''); setSub(''); setFacets({}); setSearch(''); setMode('all') }, [target?.segment, target?.category])
+  useEffect(() => { setCategory(target?.category ?? ''); setSub(''); setFacets({}); setSearch(''); setMode('all'); setImportsOpen(false) }, [target?.segment, target?.category, target?.replaceId])
   const cat = seg?.categories.find((c) => c.key === category)
   const style = facets.style
   const attrs = useMemo(() => Object.fromEntries(Object.entries(facets).filter(([k, v]) => k !== 'style' && v)), [facets])
@@ -57,9 +61,9 @@ export function AssetPicker({ onPick }: { onPick: (assets: Asset[]) => void }): 
     return () => window.removeEventListener('paste', onPaste, true)
   })
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && target) close() }
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && target) { if (importsOpen) setImportsOpen(false); else close() } }
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey)
-  }, [target, close])
+  }, [target, close, importsOpen])
 
   if (!target || !seg) return null
   const run = async (label: string, f: () => Promise<unknown>): Promise<void> => { setBusy(label); try { await f() } finally { setBusy(null) } }
@@ -81,6 +85,12 @@ export function AssetPicker({ onPick }: { onPick: (assets: Asset[]) => void }): 
         <Tip label="When importing JPG product photos, make a plain white/grey backdrop transparent (offline)"><span><Switch checked={removeBg} onChange={setRemoveBg} label="Remove bg" /></span></Tip>
         <Button size="iconSm" variant="ghost" aria-label="Close" onClick={close}><X /></Button>
       </div>
+      {target.replaceId && (
+        <div className="flex items-center gap-2 border-b border-line bg-brass-soft px-4 py-2 text-[12px]" data-testid="picker-replace-banner">
+          <span>Choose an item to <b>replace “{target.replaceName}”</b> — it keeps its place, size and label.</span>
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => usePicker.getState().open({ segment: target.segment, category: target.category })}>Add instead</Button>
+        </div>
+      )}
       {seg.categories.length > 1 && (
         <div className="flex flex-wrap gap-1 border-b border-line px-3 py-2" data-testid="picker-categories">
           <Chip active={!category} onClick={() => { setCategory(''); setSub('') }}>All</Chip>
@@ -106,14 +116,22 @@ export function AssetPicker({ onPick }: { onPick: (assets: Asset[]) => void }): 
         {q.items.length === 0 && !q.loading ? (
           <div className="grid h-full place-items-center text-center text-ink-3"><div><Upload className="mx-auto mb-2 size-7 text-brass" />
             <div className="font-display text-xl text-ink">Nothing here yet</div><div className="mt-1 max-w-xs">Click <b>Import</b>, drag images from Windows Explorer, or paste with Ctrl+V.</div></div></div>
-        ) : <AssetGrid items={q.items} onPick={(a) => onPick([a])}
-          onToggleFav={(a) => void api('assets:update', a.id, { favorite: !a.favorite }).then(() => useLibraryEvents.getState().bump())} />}
+        ) : <AssetGrid items={q.items} onPick={(a) => { if (target.replaceId && onReplace) { onReplace(target.replaceId, a); close() } else onPick([a]) }}
+          onToggleFav={(a) => void api('assets:update', a.id, { favorite: !a.favorite }).then(() => useLibraryEvents.getState().bump())}
+          onDelete={target.replaceId ? undefined : (a) => void deleteAssets([a])} />}
         {q.items.length < q.total && <div className="mt-3 text-center"><Button size="sm" onClick={q.more}>Show more ({q.total - q.items.length})</Button></div>}
+        {importsOpen && (
+          <div className="absolute inset-0 z-10 overflow-y-auto bg-card p-4" data-testid="picker-imports-panel">
+            <div className="mb-3 flex items-center"><div className="font-display text-xl">Recent imports</div><Button size="sm" variant="ghost" className="ml-auto" onClick={() => setImportsOpen(false)}>Done</Button></div>
+            <RecentImports compact />
+          </div>
+        )}
         {dragOver && <div className="pointer-events-none absolute inset-2 grid place-items-center rounded-xl border-2 border-dashed border-brass bg-brass-soft/80 font-display text-2xl">Drop to import into {cat?.label ?? seg.label}</div>}
       </div>
       <div className="flex items-center border-t border-line px-4 py-2 text-[11px] text-ink-3">
-        <span>{q.total} item{q.total === 1 ? '' : 's'} · click to add, drag onto the page</span>
-        {busy && <span className="ml-auto font-semibold text-brass" data-testid="picker-busy">{busy}</span>}
+        <span>{q.total} item{q.total === 1 ? '' : 's'} · {target.replaceId ? 'click to replace' : 'click to add to its section, or drag onto the page'}</span>
+        {busy ? <span className="ml-auto font-semibold text-brass" data-testid="picker-busy">{busy}</span>
+          : <button className="ml-auto font-semibold text-ink-2 hover:text-danger" data-testid="picker-recent-imports" onClick={() => setImportsOpen(true)}>Remove an import…</button>}
       </div>
     </div>
   )

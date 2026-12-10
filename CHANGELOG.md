@@ -1,6 +1,14 @@
 # Changelog
 
 ## [Unreleased]
+### Feedback round 1
+- Library items, colours and palettes now go straight into the matching template section: an empty slot is filled, or a sample/the selected item is replaced. No more dragging and scaling.
+- "Replace board palette" replaces the palette in its own area; one colour replaces the selected swatch.
+- Delete mistaken imports: "Undo import" on the import toast, "Remove an import…" in every picker, Recent imports in the Library Manager, a delete button on every tile, multi-select delete in the Library Manager.
+- "Replace with…" on any image (Properties panel or right-click) opens a pop-up of that segment's library with thumbnails, names and codes.
+- Custom segments (e.g. Sanitary Ware): create, rename, delete; import into them; add them to the page as sections. The template makes room by narrowing one of its own groups, keeping the composition.
+- Database migration v3 (import batches, custom segments); boards store their template layout.
+
 ### M1 — Scaffold, database, dashboard
 - Electron + React + TypeScript (strict) + Vite scaffold, Tailwind 4, shadcn-style UI kit, bundled offline fonts.
 - SQLite schema v1 with migration runner (transactional, versioned via `PRAGMA user_version`).

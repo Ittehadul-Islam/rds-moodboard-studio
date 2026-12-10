@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Home, Lamp, Layers, Palette as PaletteIcon, Sofa, Sparkles, Type, Image as ImageIcon, Flower2, BadgeCheck, Paintbrush, LayoutTemplate } from 'lucide-react'
+import { ChevronDown, ChevronRight, Home, Lamp, Layers, Palette as PaletteIcon, Sofa, Sparkles, Type, Image as ImageIcon, Flower2, BadgeCheck, Paintbrush, LayoutTemplate, Shapes } from 'lucide-react'
 import type { Segment } from '@shared/scene'
 import { LIBRARY } from '@shared/taxonomy'
 import { ROOM_TYPES, THEMES } from '@shared/types'
@@ -13,6 +13,7 @@ import { useLibraryEvents } from './libraryEvents'
 import { themeHooks } from './themeHooks'
 import { TemplatePanel } from '@renderer/features/templates/TemplatePanel'
 import { ThemeDialog } from '@renderer/features/templates/ThemeDialog'
+import { CustomSegmentsPanel } from './customSegments'
 
 function Section({ title, icon, children, defaultOpen = false, testId }: { title: string; icon: ReactNode; children: ReactNode; defaultOpen?: boolean; testId?: string }): React.JSX.Element {
   const [open, setOpen] = useState(defaultOpen)
@@ -77,6 +78,7 @@ export function LibrarySidebar(): React.JSX.Element {
       <Section title="Furniture" icon={<Sofa />} testId="sec-furniture"><CategoryList segment="furniture" /></Section>
       <Section title="Lighting" icon={<Lamp />} testId="sec-lighting"><CategoryList segment="lighting" /></Section>
       <Section title="Decor" icon={<Flower2 />} testId="sec-decor"><CategoryList segment="decor" /></Section>
+      <Section title="Custom segments" icon={<Shapes />} testId="sec-custom"><CustomSegmentsPanel /></Section>
       <Section title="Inspiration & hero images" icon={<ImageIcon />} testId="sec-inspiration">{single('inspiration', 'inspiration')}</Section>
       <Section title="Logos" icon={<BadgeCheck />} testId="sec-logo">{single('logo', 'logos')}</Section>
       <Section title="Text, dividers & ornaments" icon={<Type />} testId="sec-elements"><ElementsPanel /></Section>
