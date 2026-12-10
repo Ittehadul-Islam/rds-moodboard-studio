@@ -20,7 +20,8 @@ const singular = (s: string): string => s.replace(/ies$/, 'y').replace(/(?<!s)s$
 const same = (a: string, b: string): boolean => { const x = norm(a), y = norm(b); return x === y || singular(x) === singular(y) }
 
 function segMatch(dir: string): LibrarySegment | undefined {
-  return LIBRARY.find((s) => same(dir, s.label) || same(dir, s.segment) || (s.aliases ?? []).some((a) => same(dir, a)))
+  // a "Custom" folder only means the custom segments once the office has some
+  return LIBRARY.find((s) => (s.segment !== 'custom' || s.categories.length > 0) && (same(dir, s.label) || same(dir, s.segment) || (s.aliases ?? []).some((a) => same(dir, a))))
 }
 function catMatch(dir: string, within?: LibrarySegment): { seg: LibrarySegment; cat: Category } | undefined {
   for (const seg of within ? [within] : LIBRARY) {

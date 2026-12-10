@@ -55,16 +55,16 @@ const pathLabel = (paths: string[], files: number): string => {
   return `${files} images (${paths.slice(0, 2).map(name).join(', ')}${paths.length > 2 ? ', …' : ''})`
 }
 
-function report(res: ImportResult, extraFailed: { fileName: string; error: string }[], batch: Batch): void {
+function report(res: ImportResult, extraFailed: { fileName: string; error: string }[], batch: Batch, undo: boolean): void {
   const failed = [...extraFailed, ...res.failed]
-  if (res.created.length) toast.success(`Imported ${res.created.length} image${res.created.length === 1 ? '' : 's'}`, batch.label, { label: 'Undo import', run: () => void deleteBatch(batch, { ask: false }) })
+  if (res.created.length) toast.success(`Imported ${res.created.length} image${res.created.length === 1 ? '' : 's'}`, batch.label, undo ? { label: 'Undo import', run: () => void deleteBatch(batch, { ask: false }) } : undefined)
   if (res.duplicates.length) toast.info(`${res.duplicates.length} already in the library`, res.duplicates.slice(0, 3).map((d) => `${d.fileName} = “${d.existing.name}”`).join('\n'))
   if (failed.length) toast.error(`${failed.length} file${failed.length === 1 ? '' : 's'} could not be imported`, failed.slice(0, 3).map((f) => `${f.fileName}: ${f.error}`).join('\n'))
 }
 
 async function finish(items: ProcessedImage[], failed: { fileName: string; error: string }[], target: ImportTarget, batch: Batch): Promise<ImportOutcome> {
   const result: ImportResult = items.length ? await api('assets:import', items, target, { batch }) : { created: [], duplicates: [], failed: [] }
-  report(result, failed, batch)
+  report(result, failed, batch, target.segment !== 'logo') // logos belong to the brand kit, managed in Settings
   result.failed = [...failed, ...result.failed]
   const assets = [...result.created, ...result.duplicates.map((d) => d.existing)]
   useAssets.getState().put(assets)

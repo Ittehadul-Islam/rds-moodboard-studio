@@ -12,7 +12,7 @@ export function tagBatch(db: DB, assetId: string, batchId: string): void {
 }
 export function listBatches(db: DB, limit = 30): ImportBatch[] {
   return db.prepare(`SELECT b.id, b.label, b.created_at AS createdAt, COUNT(a.id) AS count FROM import_batches b
-    JOIN assets a ON a.import_batch=b.id GROUP BY b.id ORDER BY b.created_at DESC LIMIT ?`).all(limit) as ImportBatch[]
+    JOIN assets a ON a.import_batch=b.id AND a.segment <> 'logo' GROUP BY b.id ORDER BY b.created_at DESC LIMIT ?`).all(limit) as ImportBatch[]
 }
 export const batchAssetIds = (db: DB, id: string): string[] => (db.prepare('SELECT id FROM assets WHERE import_batch=?').all(id) as { id: string }[]).map((r) => r.id)
 /** Boards that use any of these assets. */

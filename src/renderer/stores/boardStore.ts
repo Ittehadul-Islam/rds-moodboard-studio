@@ -226,6 +226,12 @@ export const useBoard = create<BoardState>((set, get) => {
           e.w *= k; e.h *= k; e.x = cx - e.w / 2; e.y = cy - e.h / 2
           if (e.kind === 'text') e.fontSize *= k
         }
+        // the template's slots and palette area move with the items, so slot placement keeps working
+        if (d.layout) {
+          for (const r of d.layout.slots) { const cx = (r.x + r.w / 2) * sx, cy = (r.y + r.h / 2) * sy; r.w *= k; r.h *= k; r.x = cx - r.w / 2; r.y = cy - r.h / 2 }
+          const p = d.layout.palette
+          if (p) { const cx = (p.x + p.w / 2) * sx, cy = (p.y + p.d / 2) * sy; p.w *= k; p.d *= k; p.x = cx - p.w / 2; p.y = cy - p.d / 2 }
+        }
       })
     },
     setBackground: (c) => commit('Background', (d) => { d.background = c }, 'bg'),

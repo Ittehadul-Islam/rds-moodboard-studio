@@ -111,6 +111,28 @@ describe('palette', () => {
     expect(all).toHaveLength(8)
     expect(all[7]).toMatchObject({ color: '#000009' })
   })
+  it('once a section is full, repeated clicks cycle through its slots instead of replacing the same one', () => {
+    let s = templated('minimal-grid')
+    for (let i = 0; i < 12; i++) s = placeInLayout(s, img('furniture', 'sofa'), 1)!.scene
+    const hit = new Set<string>()
+    for (let i = 0; i < 4; i++) { const r = placeInLayout(s, img('furniture', 'sofa'), 1)!; expect(r.mode).toBe('replaced'); hit.add(r.slot.id); s = r.scene }
+    expect(hit.size).toBe(4)
+  })
+
+  it('palette edits leave locked swatches and other palettes alone; a locked selected swatch is not changed', () => {
+    const s = emptyScene()
+    const a = { ...makeSwatch('#ffffff', { x: 30, y: 50, w: 12, h: 12 }), groupId: 'g1' }, b = { ...makeSwatch('#000000', { x: 50, y: 50, w: 12, h: 12 }), groupId: 'g1' }
+    const locked = { ...makeSwatch('#123456', { x: 30, y: 200, w: 12, h: 12 }), locked: true }
+    const other = { ...makeSwatch('#654321', { x: 30, y: 300, w: 12, h: 12 }), groupId: 'g2' }
+    s.elements = [a, b, locked, other]
+    const r = setPalette(s, [{ hex: '#ff0000', name: '' }, { hex: '#00ff00', name: '' }, { hex: '#0000ff', name: '' }])
+    expect(r.elements.find((e) => e.id === locked.id)).toEqual(locked)
+    expect(r.elements.find((e) => e.id === other.id)).toEqual(other)
+    expect(r.elements.filter((e) => e.kind === 'swatch')).toHaveLength(5)
+    const t = addColor(s, { hex: '#ff0000', name: '' }, locked.id)
+    expect(t.elements.find((e) => e.id === locked.id)).toEqual(locked)
+  })
+
   it('free boards: a palette replaces the existing swatches where they are', () => {
     const s = emptyScene()
     s.elements = [makeSwatch('#ffffff', { x: 30, y: 50, w: 12, h: 12 }), makeSwatch('#000000', { x: 50, y: 50, w: 12, h: 12 })]

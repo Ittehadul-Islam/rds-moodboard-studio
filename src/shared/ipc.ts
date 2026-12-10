@@ -70,7 +70,7 @@ export interface IpcContract {
   'assets:readFile': (absPath: string) => { bytes: Uint8Array; fileName: string; ext: string; mime: string }
   'assets:import': (items: ProcessedImage[], target: ImportTarget, opts?: { allowDuplicates?: boolean; batch?: { id: string; label: string } }) => ImportResult
   'assets:batches': () => ImportBatch[]
-  'assets:batchUsage': (batchId: string) => { count: number; boards: number }
+  'assets:batchUsage': (batchId: string) => { count: number; boards: number; ids: string[] }
   'assets:deleteBatch': (batchId: string) => number
   'assets:usageCount': (ids: string[]) => number
   'assets:deleteMany': (ids: string[]) => number

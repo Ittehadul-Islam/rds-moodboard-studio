@@ -58,22 +58,20 @@ export function placeAssets(assets: Asset[], at?: { x: number; y: number }): voi
     scene = r.scene; lastId = r.elementId
     notes.push(r.mode === 'replaced' ? `replaced ${r.replacedName}` : `placed in ${sectionName(r.slot.role, r.slot.key)}`)
   }
+  const page = pageSizeMm(scene.orientation)
+  const freeEls = free.map((a, i) => {
+    const el = elementForAsset(a)
+    const cx = at ? at.x + i * 8 : page.w / 2 + ((scene.elements.length + i) % 6) * 6
+    const cy = at ? at.y + i * 8 : page.h / 2 + ((scene.elements.length + i) % 6) * 6
+    return { ...el, x: cx - el.w / 2, y: cy - el.h / 2 }
+  })
+  const label = assets.length === 1 ? `Add ${assets[0]!.name}` : `Add ${assets.length} items`
   if (scene !== st.scene) {
-    st.replaceScene(scene, assets.length === 1 ? `Add ${assets[0]!.name}` : `Add ${assets.length} items`)
-    if (lastId) st.select([lastId])
+    // slot items and any free ones in one undo step
+    st.replaceScene(freeEls.length ? { ...scene, elements: [...scene.elements, ...freeEls] } : scene, label)
+    if (freeEls.length) st.select(freeEls.map((e) => e.id)); else if (lastId) st.select([lastId])
     if (assets.length === 1 && notes.length) toast.info(assets[0]!.name, notes.join(', ').replace(/^./, (c) => c.toUpperCase()))
-  }
-  if (free.length) {
-    const sc = useBoard.getState().scene
-    const page = pageSizeMm(sc.orientation)
-    const els = free.map((a, i) => {
-      const el = elementForAsset(a)
-      const cx = at ? at.x + i * 8 : page.w / 2 + ((sc.elements.length + i) % 6) * 6
-      const cy = at ? at.y + i * 8 : page.h / 2 + ((sc.elements.length + i) % 6) * 6
-      return { ...el, x: cx - el.w / 2, y: cy - el.h / 2 }
-    })
-    useBoard.getState().add(els, free.length === 1 ? `Add ${free[0]!.name}` : `Add ${free.length} items`)
-  }
+  } else if (freeEls.length) st.add(freeEls, label)
   void api('assets:markUsed', assets.map((a) => a.id))
 }
 

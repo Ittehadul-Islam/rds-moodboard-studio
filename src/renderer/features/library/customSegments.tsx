@@ -19,7 +19,7 @@ import { usePicker } from './AssetPicker'
 export const useCustomSegments = create<{ list: CustomSegment[]; load: () => Promise<void> }>((set) => ({
   list: [],
   load: async () => {
-    const list = await api('customSegments:list')
+    const list = await api('customSegments:list').catch(() => [] as CustomSegment[]) // older read-only database: none yet
     setCustomSegments(list)
     set({ list })
     useLibraryEvents.getState().bump()
@@ -62,7 +62,7 @@ export function CustomSegmentsPanel(): React.JSX.Element {
   const rename = async (c: CustomSegment): Promise<void> => {
     const name = await promptDialog({ title: 'Rename segment', initial: c.name, confirmLabel: 'Rename' })
     if (!name?.trim()) return
-    await api('customSegments:rename', c.key, name); await useCustomSegments.getState().load()
+    try { await api('customSegments:rename', c.key, name); await useCustomSegments.getState().load() } catch (e) { toast.error('Could not rename', (e as Error).message); return }
     const st = useBoard.getState()
     if (st.scene.customSections.some((x) => x.key === c.key)) {
       const scene = { ...st.scene, customSections: st.scene.customSections.map((x) => (x.key === c.key ? { ...x, name: name.trim() } : x)), elements: st.scene.elements.map((e) => (e.id === `tpl-c-${c.key}` && e.kind === 'text' ? { ...e, text: name.trim().toUpperCase(), name: name.trim() } : e)) }

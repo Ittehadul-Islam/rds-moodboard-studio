@@ -77,7 +77,7 @@ export const LIBRARY: LibrarySegment[] = [
   },
   { segment: 'logo', label: 'Logos', aliases: ['logo', 'branding', 'brand'], categories: [{ key: 'logo', label: 'Logo', subs: [], facets: [] }] },
   // user-defined segments (e.g. "Sanitary Ware"): one category each, filled at runtime from the database
-  { segment: 'custom', label: 'Custom', aliases: ['custom segments', 'custom segment', 'other'], categories: [] }
+  { segment: 'custom', label: 'Custom', aliases: ['custom segments', 'custom segment'], categories: [] }
 ]
 
 /** Register the office's custom segments (key + name) so pickers, folder mapping and exports know them. */

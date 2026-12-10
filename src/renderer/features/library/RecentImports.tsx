@@ -11,7 +11,7 @@ import { deleteBatch } from './libraryDelete'
 export function RecentImports({ compact = false }: { compact?: boolean }): React.JSX.Element {
   const version = useLibraryEvents((s) => s.version)
   const [list, setList] = useState<ImportBatch[] | null>(null)
-  useEffect(() => { let alive = true; void api('assets:batches').then((l) => alive && setList(l)); return () => { alive = false } }, [version])
+  useEffect(() => { let alive = true; void api('assets:batches').then((l) => alive && setList(l), () => alive && setList([])); return () => { alive = false } }, [version])
   return (
     <div className={compact ? '' : 'p-4'} data-testid="recent-imports">
       {!compact && <div className="eyebrow mb-2 flex items-center gap-1.5 [&_svg]:size-3.5"><History />Recent imports</div>}

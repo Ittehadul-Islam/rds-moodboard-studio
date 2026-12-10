@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { isImageFile, mapPath, nameFromFile } from '@shared/folderMapper'
-import { categoryLabel, exportFolder, findCategory, LIBRARY, slug } from '@shared/taxonomy'
+import { categoryLabel, exportFolder, findCategory, LIBRARY, setCustomSegments, slug } from '@shared/taxonomy'
 
 describe('folder → category mapping', () => {
   it('maps the documented examples', () => {
     expect(mapPath('Furniture/Sofa/Modern/curved.png')).toMatchObject({ segment: 'furniture', category: 'sofa', style: 'Modern', confidence: 3 })
     expect(mapPath('Materials/Marble/Floor/carrara.jpg')).toMatchObject({ segment: 'materials', category: 'marble', subcategory: 'floor', confidence: 3 })
+  })
+  it('"Other"/"Custom" folders fall back as before; custom segments map by their own names', () => {
+    setCustomSegments([])
+    expect(mapPath('Other/x.png')).toMatchObject({ segment: 'inspiration', category: 'hero' })
+    expect(mapPath('Custom/x.png')).toMatchObject({ segment: 'inspiration', category: 'hero' })
+    setCustomSegments([{ key: 'sanitary-ware', name: 'Sanitary Ware' }])
+    expect(mapPath('Others/x.png')).toMatchObject({ segment: 'inspiration', category: 'hero' })
+    expect(mapPath('Sanitary Ware/Modern/wc.png')).toMatchObject({ segment: 'custom', category: 'sanitary-ware', style: 'Modern' })
+    setCustomSegments([])
   })
   it('handles missing segment folder, plurals, aliases, case, underscores', () => {
     expect(mapPath('tiles/kitchen_backsplash/x.jpg')).toMatchObject({ segment: 'materials', category: 'tiles', subcategory: 'kitchen-backsplash' })

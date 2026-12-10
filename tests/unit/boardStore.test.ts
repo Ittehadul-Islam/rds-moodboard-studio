@@ -115,6 +115,13 @@ describe('boardStore', () => {
     expect(S().scene.orientation).toBe('landscape')
     expect(S().scene.elements[0]!.w).toBeCloseTo(50 * (297 / 420))
     S().setOrientation('landscape') // no-op
+    // a template's stored slots move with the items
+    S().replaceScene({ ...S().scene, orientation: 'portrait', layout: { slots: [{ id: 's0', role: 'hero', x: 0, y: 0, w: 297, h: 210 }], palette: { x: 20, y: 400, w: 100, d: 10, shape: 'circle', hex: true } } }, 'tpl')
+    S().setOrientation('landscape')
+    const sl = S().scene.layout!.slots[0]!
+    expect(sl.w).toBeCloseTo(297 * (297 / 420)); expect(sl.x + sl.w / 2).toBeCloseTo(148.5 * (420 / 297))
+    expect(S().scene.layout!.palette!.y + 5 * (297 / 420)).toBeCloseTo(405 * (297 / 420))
+    S().setOrientation('portrait')
     S().setBackground('#000000')
     expect(SceneSchema.safeParse(S().scene).success).toBe(true)
     const fresh = emptyScene('portrait'); S().replaceScene(fresh, 'Template')

@@ -83,7 +83,7 @@ export function placeInLayout(scene: Scene, el: ImageElement, aspect: number | n
   }
   if (opts.at) {
     const slot = slotAt(layout, opts.at)
-    return slot && (accepts(slot, el) || sameFamily(slot, el)) ? fill(slot) : null
+    return slot && (accepts(slot, el) || sameFamily(slot, el)) && !occupantOf(s0, slot)?.locked ? fill(slot) : null
   }
   const sel = opts.selectedId ? s0.elements.find((e): e is ImageElement => e.id === opts.selectedId && e.kind === 'image') : undefined
   if (sel && !sel.locked && compatible(sel, el)) {
@@ -102,7 +102,11 @@ export function placeInLayout(scene: Scene, el: ImageElement, aspect: number | n
   const order = new Map(s0.elements.map((e, i) => [e.id, i]))
   const oldest = (list: SlotRec[]): SlotRec | undefined => list.filter(unlocked).sort((a, b) => order.get(occupantOf(s0, a)!.id)! - order.get(occupantOf(s0, b)!.id)!)[0]
   const target = oldest(matching) ?? oldest(kin)
-  return target ? fill(target) : null
+  if (!target) return null
+  const r = fill(target)
+  // the replacement counts as the newest item, so the next click replaces the next-oldest slot, not this one again
+  const moved = r.scene.elements.find((e) => e.id === r.elementId)!
+  return { ...r, scene: insertBelowStatics({ ...r.scene, elements: r.scene.elements.filter((e) => e !== moved) }, moved) }
 }
 
 /**
@@ -110,21 +114,27 @@ export function placeInLayout(scene: Scene, el: ImageElement, aspect: number | n
  * swatches are); a single colour replaces the selected swatch, else joins the palette (max 8; when full it replaces
  * the last colour).
  */
+/** The board palette: unlocked swatches of the first palette (one group), leaving locked or separate swatches alone. */
+function paletteOf(scene: Scene): SwatchElement[] {
+  const sw = scene.elements.filter((e): e is SwatchElement => e.kind === 'swatch' && !e.locked)
+  const gid = sw[0]?.groupId
+  return gid ? sw.filter((s) => s.groupId === gid) : sw.filter((s) => !s.groupId)
+}
 export function setPalette(scene: Scene, colors: { hex: string; name: string }[], opts: { showHex?: boolean } = {}): Scene {
-  const current = scene.elements.filter((e): e is SwatchElement => e.kind === 'swatch')
+  const current = paletteOf(scene)
   const area = boardLayout(scene)?.palette ?? (current.length ? areaFromSwatches(current) : null)
   if (!area) return scene
   const next = paletteSwatches(colors.slice(0, 8), { ...area, hex: opts.showHex ?? (current.length ? current.every((s) => s.showHex) : area.hex) }, current)
-  const rest = scene.elements.filter((e) => e.kind !== 'swatch')
+  const old = new Set<BoardElement>(current)
+  const rest = scene.elements.filter((e) => !old.has(e))
   const gid = next[0]?.groupId
   const groups = gid && !scene.groups.some((g) => g.id === gid) ? [...scene.groups, { id: gid, name: 'Palette' }] : scene.groups
   return { ...scene, elements: [...rest, ...next], groups }
 }
 export function addColor(scene: Scene, color: { hex: string; name: string }, selectedId?: string): Scene {
-  const current = scene.elements.filter((e): e is SwatchElement => e.kind === 'swatch')
-  const sel = current.find((s) => s.id === selectedId)
+  const sel = scene.elements.find((e): e is SwatchElement => e.kind === 'swatch' && e.id === selectedId && !e.locked)
   if (sel) return { ...scene, elements: scene.elements.map((e) => (e.id === sel.id ? { ...sel, color: color.hex, colorName: color.name } : e)) }
-  const colors = current.map((s) => ({ hex: s.color, name: s.colorName }))
+  const colors = paletteOf(scene).map((s) => ({ hex: s.color, name: s.colorName }))
   if (colors.length >= 8) colors[7] = color; else colors.push(color)
   return setPalette(scene, colors)
 }
@@ -145,8 +155,8 @@ export function relayout(scene: Scene, aspectOf: AspectOf): Scene {
   if (!tpl) return scene
   const theme = themeFor(scene)
   // boards from before stable template ids: re-apply the template (also restores its slots)
-  if (!scene.layout || !scene.elements.some((e) => e.id === 'tpl-1')) return applyTemplate(scene, tpl, theme, aspectOf).scene
-  const old = scene.layout
+  if (!scene.layout && !scene.elements.some((e) => /^tpl-\d+$/.test(e.id))) return applyTemplate(scene, tpl, theme, aspectOf).scene
+  const old = boardLayout(scene)!
   const L = buildLayout(tpl, scene.orientation, theme, scene.title, scene.customSections)
   const next = layoutRecord(L)
   const byId = new Map(next.slots.map((s) => [s.id, s]))
@@ -189,5 +199,5 @@ export const itemsInSection = (scene: Scene, key: string): ImageElement[] => {
   const layout = boardLayout(scene)
   if (!layout) return []
   const slots = layout.slots.filter((s) => s.role === 'custom' && s.key === key)
-  return scene.elements.filter((e): e is ImageElement => e.kind === 'image' && slots.some((s) => inside(center(e), s)))
+  return scene.elements.filter((e): e is ImageElement => e.kind === 'image' && !e.locked && slots.some((s) => inside(center(e), s)))
 }

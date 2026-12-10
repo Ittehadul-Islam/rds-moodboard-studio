@@ -17,6 +17,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { isImageFile } from '@shared/folderMapper'
 
+/** Renderer input checks for the library channels: plain strings, bounded. */
+const str = (v: unknown, max = 200): string => { if (typeof v !== 'string' || v.length > max) throw new Error('Invalid input'); return v }
+const strs = (v: unknown): string[] => { if (!Array.isArray(v) || v.length > 100_000) throw new Error('Invalid input'); return v.map((x) => str(x, 120)) }
+
 type Handlers = { [C in Channel]?: (...args: Parameters<IpcContract[C]>) => ReturnType<IpcContract[C]> }
 
 const WRITE_PREFIXES = ['projects:create', 'projects:update', 'projects:duplicate', 'projects:archive', 'spaces:create', 'spaces:update',
@@ -88,14 +92,14 @@ export function createHandlers(ctx: AppContext): Handlers {
     'assets:readFile': (p) => readImageFile(p),
     'assets:import': (items, target, opts) => importProcessed(db(), ctx.paths, items, target, opts),
     'assets:batches': () => imports.listBatches(db()),
-    'assets:batchUsage': (id) => { const ids = imports.batchAssetIds(db(), id); return { count: ids.length, boards: imports.boardsUsing(db(), ids) } },
-    'assets:deleteBatch': (id) => imports.batchAssetIds(db(), id).filter((a) => deleteAsset(db(), ctx.paths, a)).length,
-    'assets:usageCount': (ids) => imports.boardsUsing(db(), ids),
-    'assets:deleteMany': (ids) => ids.filter((a) => deleteAsset(db(), ctx.paths, a)).length,
+    'assets:batchUsage': (id) => { const ids = imports.batchAssetIds(db(), str(id)); return { count: ids.length, boards: imports.boardsUsing(db(), ids), ids } },
+    'assets:deleteBatch': (id) => imports.batchAssetIds(db(), str(id)).filter((a) => deleteAsset(db(), ctx.paths, a)).length,
+    'assets:usageCount': (ids) => imports.boardsUsing(db(), strs(ids)),
+    'assets:deleteMany': (ids) => strs(ids).filter((a) => deleteAsset(db(), ctx.paths, a)).length,
     'customSegments:list': () => imports.listCustomSegments(db()),
-    'customSegments:create': (name) => imports.createCustomSegment(db(), name),
-    'customSegments:rename': (key, name) => imports.renameCustomSegment(db(), key, name),
-    'customSegments:delete': (key) => imports.deleteCustomSegment(db(), key),
+    'customSegments:create': (name) => imports.createCustomSegment(db(), str(name)),
+    'customSegments:rename': (key, name) => imports.renameCustomSegment(db(), str(key), str(name)),
+    'customSegments:delete': (key) => imports.deleteCustomSegment(db(), str(key)),
     'assets:update': (id, patch) => assets.updateAsset(db(), id, patch),
     'assets:replace': (id, item) => replaceImage(db(), ctx.paths, id, item),
     'assets:delete': (id) => deleteAsset(db(), ctx.paths, id),
