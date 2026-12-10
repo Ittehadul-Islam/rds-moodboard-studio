@@ -48,3 +48,9 @@ linux:
   target: [AppImage]
   icon: build/icon.png
 npmRebuild: true
+# Builds on a v* tag are published as a public GitHub Release (installer + portable exe); other builds are artifacts only.
+publish:
+  provider: github
+  owner: Ittehadul-Islam
+  repo: rds-moodboard-studio
+  releaseType: release
