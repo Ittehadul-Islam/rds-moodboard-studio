@@ -1,0 +1,77 @@
+import type {
+  Board, BoardInput, BoardMeta, BoardStatus, BoardVersion, HistoryEntry, Project, ProjectFilter, ProjectInput,
+  ProjectSummary, Space, SpaceInput, TrashItem
+} from './types'
+import type { Orientation } from './units'
+
+export interface AppInfo {
+  version: string
+  dataDir: string
+  readOnly: boolean
+  lockHeldBy: string | null
+  onboardingDone: boolean
+  theme: 'light' | 'dark' | 'system'
+}
+
+export interface RecoveryItem { boardId: string; boardName: string; at: string }
+
+/**
+ * Every renderer→main call. Key = IPC channel. Implemented in src/main/ipc, exposed by preload as window.rds.invoke.
+ */
+export interface IpcContract {
+  'app:info': () => AppInfo
+  'app:setTheme': (theme: 'light' | 'dark' | 'system') => void
+  'app:setOnboardingDone': (done: boolean) => void
+  'app:chooseDataFolder': (move: boolean) => AppInfo | null
+  'app:openPath': (p: string) => void
+
+  'projects:list': (f: ProjectFilter) => ProjectSummary[]
+  'projects:clients': () => string[]
+  'projects:get': (id: string) => Project | null
+  'projects:create': (input: ProjectInput) => Project
+  'projects:update': (id: string, patch: Partial<ProjectInput>) => Project
+  'projects:duplicate': (id: string) => Project
+  'projects:archive': (id: string, archived: boolean) => void
+
+  'spaces:list': (projectId: string) => Space[]
+  'spaces:create': (input: SpaceInput) => Space
+  'spaces:update': (id: string, patch: Partial<Pick<Space, 'name' | 'roomType' | 'customType' | 'sort'>>) => Space
+
+  'boards:list': (spaceId: string) => BoardMeta[]
+  'boards:listProject': (projectId: string) => BoardMeta[]
+  'boards:get': (id: string) => Board | null
+  'boards:create': (input: BoardInput) => Board
+  'boards:save': (id: string, patch: { sceneJson?: string; thumb?: string | null; name?: string; status?: BoardStatus; orientation?: Orientation; theme?: string }) => BoardMeta
+  'boards:duplicate': (id: string) => Board
+  'boards:journal': (boardId: string, sceneJson: string) => void
+  'boards:recoveries': () => RecoveryItem[]
+  'boards:recover': (boardId: string, accept: boolean) => void
+
+  'versions:list': (boardId: string) => BoardVersion[]
+  'versions:create': (boardId: string, label: string) => BoardVersion
+  'versions:restore': (versionId: string) => Board
+
+  'trash:list': () => TrashItem[]
+  'trash:move': (kind: TrashItem['entityType'], id: string) => void
+  'trash:restore': (kind: TrashItem['entityType'], id: string) => void
+  'trash:deleteForever': (kind: TrashItem['entityType'], id: string) => void
+
+  'history:list': (limit: number) => HistoryEntry[]
+}
+
+export type Channel = keyof IpcContract
+export type Args<C extends Channel> = Parameters<IpcContract[C]>
+export type Result<C extends Channel> = ReturnType<IpcContract[C]>
+
+/** Main→renderer push events. */
+export interface IpcEvents {
+  'export:progress': { jobId: string; pct: number; stage: string }
+  'library:changed': { reason: string }
+}
+
+export interface RdsBridge {
+  invoke<C extends Channel>(channel: C, ...args: Args<C>): Promise<Result<C>>
+  on<E extends keyof IpcEvents>(event: E, cb: (payload: IpcEvents[E]) => void): () => void
+  /** Absolute filesystem path for a File dropped from Explorer (Electron webUtils). */
+  pathForFile(file: File): string
+}

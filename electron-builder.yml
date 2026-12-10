@@ -1,0 +1,48 @@
+appId: com.rds.moodboardstudio
+productName: RDS Moodboard Studio
+copyright: Copyright © 2026 RDS
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - '!**/*.map'
+asarUnpack:
+  - resources/**
+  - node_modules/better-sqlite3/**
+  - node_modules/sharp/**
+  - node_modules/@img/**
+  - node_modules/onnxruntime-node/**
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  artifactName: ${productName}-${version}-${arch}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: RDS Moodboard Studio
+  deleteAppDataOnUninstall: false
+  artifactName: RDS-Moodboard-Studio-Setup-${version}.${ext}
+portable:
+  artifactName: RDS-Moodboard-Studio-Portable-${version}.${ext}
+fileAssociations:
+  - ext: rdsmood
+    name: RDS Moodboard Project
+    description: RDS Moodboard project backup
+    icon: build/icon.ico
+  - ext: rdslib
+    name: RDS Moodboard Library
+    description: RDS Moodboard asset library
+    icon: build/icon.ico
+linux:
+  target: [AppImage]
+  icon: build/icon.png
+npmRebuild: true

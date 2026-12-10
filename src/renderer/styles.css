@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import '@fontsource/montserrat/400.css';
+@import '@fontsource/montserrat/500.css';
+@import '@fontsource/montserrat/600.css';
+@import '@fontsource/montserrat/700.css';
+@import '@fontsource/playfair-display/400.css';
+@import '@fontsource/playfair-display/600.css';
+@import '@fontsource/playfair-display/400-italic.css';
+@import '@fontsource/cormorant-garamond/400.css';
+@import '@fontsource/cormorant-garamond/600.css';
+@import '@fontsource/cormorant-garamond/400-italic.css';
+@import '@fontsource/great-vibes/400.css';
+@import '@fontsource/noto-sans-bengali/400.css';
+@import '@fontsource/noto-sans-bengali/600.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design language: "gallery atelier" — warm ivory paper, charcoal ink, aged-brass accent.
+   Display: Cormorant Garamond. UI: Montserrat. Bangla fallback: Noto Sans Bengali. */
+@theme {
+  --font-sans: 'Montserrat', 'Noto Sans Bengali', system-ui, sans-serif;
+  --font-display: 'Cormorant Garamond', 'Playfair Display', 'Noto Sans Bengali', serif;
+  --font-script: 'Great Vibes', cursive;
+
+  --color-paper: #f6f1ea;
+  --color-paper-2: #ede5da;
+  --color-card: #fffdf9;
+  --color-ink: #26221e;
+  --color-ink-2: #5c534a;
+  --color-ink-3: #8f8478;
+  --color-line: #e2d8cb;
+  --color-brass: #a8834f;
+  --color-brass-2: #8c6a3a;
+  --color-brass-soft: #efe3cf;
+  --color-danger: #a4392c;
+  --color-ok: #4f7a52;
+  --color-info: #3f5f7f;
+
+  --radius-xl: 14px;
+  --shadow-card: 0 1px 2px rgb(38 34 30 / 0.06), 0 8px 24px -12px rgb(38 34 30 / 0.18);
+  --shadow-pop: 0 12px 40px -8px rgb(20 16 12 / 0.35);
+}
+
+.dark {
+  --color-paper: #171513;
+  --color-paper-2: #201d1a;
+  --color-card: #24211d;
+  --color-ink: #f1ebe2;
+  --color-ink-2: #c6bcae;
+  --color-ink-3: #8d8376;
+  --color-line: #39342e;
+  --color-brass: #c9a26b;
+  --color-brass-2: #ddb985;
+  --color-brass-soft: #3a3024;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0; background: var(--color-paper); color: var(--color-ink);
+  font-family: var(--font-sans); font-size: 13px; -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+input, textarea, [contenteditable] { user-select: text; }
+::selection { background: var(--color-brass-soft); }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 10px; border: 2px solid var(--color-paper); }
+.eyebrow { font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-ink-3); font-weight: 600; }
+.checker {
+  background-image: linear-gradient(45deg, #0000000d 25%, transparent 25%), linear-gradient(-45deg, #0000000d 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #0000000d 75%), linear-gradient(-45deg, transparent 75%, #0000000d 75%);
+  background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+@keyframes rds-in { from { opacity: 0; transform: translateY(4px) scale(.98) } to { opacity: 1; transform: none } }
+.animate-in { animation: rds-in .16s ease-out; }
