@@ -131,6 +131,18 @@ describe('spaces & boards', () => {
   })
 })
 
+describe('versions', () => {
+  it('skipIfSame does not add a duplicate "Before repair" version on every open', () => {
+    const p = P.createProject(db, { name: 'V' })
+    const s = S.createSpace(db, { projectId: p.id, name: 'L', roomType: 'Living' })
+    const b = B.createBoard(db, { spaceId: s.id, name: 'B' })
+    const v1 = B.createVersion(db, b.id, 'Before repair', { skipIfSame: true })
+    const v2 = B.createVersion(db, b.id, 'Before repair', { skipIfSame: true })
+    expect(v2.id).toBe(v1.id)
+    expect(B.listVersions(db, b.id)).toHaveLength(1)
+  })
+})
+
 describe('trash', () => {
   it('restoring a board from a trashed space/project brings the parents back (never hidden, never purged with them)', () => {
     const p = P.createProject(db, { name: 'P2' })

@@ -108,9 +108,13 @@ export function duplicateBoard(db: DB, id: string, asNewVersion = true): Board {
 // ---- version history ----
 const MAX_VERSIONS = 100
 
-export function createVersion(db: DB, boardId: string, label: string): BoardVersion {
+export function createVersion(db: DB, boardId: string, label: string, opts: { skipIfSame?: boolean } = {}): BoardVersion {
   const b = getBoard(db, boardId)
   if (!b) throw new Error(`Board ${boardId} not found`)
+  if (opts.skipIfSame) { // e.g. "Before repair": don't push good versions out by re-saving the same content on every open
+    const last = db.prepare('SELECT id, label, scene_json, thumb, created_at FROM board_versions WHERE board_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1').get(boardId) as { id: string; label: string; scene_json: string; thumb: string | null; created_at: string } | undefined
+    if (last && last.scene_json === b.sceneJson) return { id: last.id, boardId, label: last.label, thumb: last.thumb, createdAt: last.created_at }
+  }
   const v = { id: newId(), boardId, label: label.trim() || 'Saved version', sceneJson: b.sceneJson, thumb: b.thumb, createdAt: nowIso() }
   db.prepare('INSERT INTO board_versions (id,board_id,label,scene_json,thumb,created_at) VALUES (@id,@boardId,@label,@sceneJson,@thumb,@createdAt)').run(v)
   db.prepare(`DELETE FROM board_versions WHERE board_id=? AND id NOT IN

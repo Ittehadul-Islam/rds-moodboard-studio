@@ -28,12 +28,24 @@ export async function writeZip(out: string, entries: ZipEntryIn[]): Promise<{ mi
 
 export interface ZipReader { names: string[]; has: (n: string) => boolean; read: (n: string) => Promise<Buffer>; readJson: <T>(n: string) => Promise<T>; extract: (n: string, dest: string) => Promise<void>; close: () => void }
 
-/** Random-access reader; only entries we ask for are inflated. */
-export async function openZip(file: string): Promise<ZipReader> {
+export const ZIP_MAX_ENTRY = 256 * 1024 * 1024 // a library image is ≤ 200 MB
+export const ZIP_MAX_TOTAL = 8 * 1024 * 1024 * 1024
+export const ZIP_MAX_ENTRIES = 50_000
+
+/**
+ * Random-access reader; only entries we ask for are inflated. Declared sizes are capped (yauzl verifies the real
+ * inflated size matches the declared one), so a zip bomb is refused before anything is written.
+ */
+export async function openZip(file: string, limits = { entry: ZIP_MAX_ENTRY, total: ZIP_MAX_TOTAL, count: ZIP_MAX_ENTRIES }): Promise<ZipReader> {
   const zf = await new Promise<yauzl.ZipFile>((res, rej) => yauzl.open(file, { lazyEntries: true, autoClose: false }, (err, z) => (err || !z ? rej(err ?? new Error('Not a zip file')) : res(z))))
   const entries = new Map<string, yauzl.Entry>()
   await new Promise<void>((resolve, reject) => {
-    zf.on('entry', (e: yauzl.Entry) => { entries.set(e.fileName, e); zf.readEntry() })
+    let total = 0
+    zf.on('entry', (e: yauzl.Entry) => {
+      total += e.uncompressedSize
+      if (e.uncompressedSize > limits.entry || total > limits.total || entries.size >= limits.count) { zf.close(); reject(new Error('This archive is too large or damaged.')); return }
+      entries.set(e.fileName, e); zf.readEntry()
+    })
     zf.on('end', resolve); zf.on('error', reject)
     zf.readEntry()
   })

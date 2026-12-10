@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { openDatabase } from '@main/db/connection'
 import { ensureDataFolder, resolveInside } from '@main/storage/dataFolder'
-import { writeZip } from '@main/backup/zip'
+import { openZip, writeZip } from '@main/backup/zip'
 import { importProject } from '@main/backup/rdsmood'
 import { importLibrary } from '@main/backup/rdslib'
 import { deleteAsset } from '@main/library/store'
@@ -59,6 +59,50 @@ describe('backup import security', () => {
     ])
     const r = await importProject(db, paths, z)
     expect(r.name).toBe('P')
+  })
+  it('one bad row refuses the whole archive: nothing is added', async () => {
+    const { root, paths, db } = mk()
+    const before = listAssets(db, {}).total
+    const z = path.join(root, 'mixed.rdsmood')
+    await writeZip(z, [
+      { name: 'manifest.json', data: JSON.stringify({ format: 'rdsmood', version: 1 }) },
+      { name: 'project.json', data: proj([asset('good1'), asset('bad', { fileRel: 'furniture/x.exe', thumbRel: 'x.exe' })]) },
+      { name: 'files/library/furniture/a.png', data: 'x' }
+    ])
+    await expect(importProject(db, paths, z)).rejects.toThrow()
+    expect(listAssets(db, {}).total).toBe(before)
+    expect(fs.readdirSync(path.join(paths.library))).not.toContain('furniture')
+  })
+  it('a malformed palette refuses the library before any asset is merged', async () => {
+    const { root, paths, db } = mk()
+    const before = listAssets(db, {}).total
+    const z = path.join(root, 'pal.rdslib')
+    await writeZip(z, [
+      { name: 'manifest.json', data: JSON.stringify({ format: 'rdslib', version: 1 }) },
+      { name: 'library.json', data: JSON.stringify({ assets: [asset('good2')], palettes: [{ nope: 1 }], brandKit: null }) },
+      { name: 'files/library/furniture/a.png', data: 'x' }
+    ])
+    await expect(importLibrary(db, paths, z)).rejects.toThrow(/damaged/)
+    expect(listAssets(db, {}).total).toBe(before)
+  })
+  it('Windows device names are never used as ids', async () => {
+    const { root, paths, db } = mk()
+    const z = path.join(root, 'nul.rdslib')
+    await writeZip(z, [
+      { name: 'manifest.json', data: JSON.stringify({ format: 'rdslib', version: 1 }) },
+      { name: 'library.json', data: JSON.stringify({ assets: [asset('nul', { name: 'devname' })], palettes: [], brandKit: null }) },
+      { name: 'files/library/furniture/a.png', data: 'x' }
+    ])
+    await importLibrary(db, paths, z)
+    const a = listAssets(db, { search: 'devname' }).items[0]!
+    expect(a.id.toLowerCase()).not.toBe('nul')
+  })
+  it('archives with oversized entries are refused before extraction (zip bomb)', async () => {
+    const { root } = mk()
+    const z = path.join(root, 'big.rdsmood')
+    await writeZip(z, [{ name: 'manifest.json', data: 'x'.repeat(5000) }])
+    await expect(openZip(z, { entry: 1000, total: 1e9, count: 10 })).rejects.toThrow(/too large/)
+    await expect(openZip(z, { entry: 1e9, total: 1000, count: 10 })).rejects.toThrow(/too large/)
   })
   it('resolveInside rejects siblings and parents', () => {
     expect(resolveInside('/d/library', '../library-old/x.png')).toBeNull()

@@ -55,7 +55,7 @@ export interface IpcContract {
   'boards:recover': (boardId: string, accept: boolean) => void
 
   'versions:list': (boardId: string) => BoardVersion[]
-  'versions:create': (boardId: string, label: string) => BoardVersion
+  'versions:create': (boardId: string, label: string, opts?: { skipIfSame?: boolean }) => BoardVersion
   'versions:restore': (versionId: string) => Board
 
   'trash:list': () => TrashItem[]

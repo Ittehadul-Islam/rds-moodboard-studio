@@ -8,6 +8,7 @@ import { rowToAsset } from '../db/repos/assets'
 import { nowIso } from '../db/util'
 import { openZip, writeZip } from './zip'
 import { mergeAssets } from './rdsmood'
+import { z } from 'zod'
 
 export const RDSLIB_FORMAT = 'rdslib'
 export const RDSLIB_VERSION = 1
@@ -43,10 +44,12 @@ export async function importLibrary(db: DB, paths: DataPaths, file: string): Pro
     if (m.format !== RDSLIB_FORMAT) throw new Error('This file is not an RDS library (.rdslib).')
     if (m.version > RDSLIB_VERSION) throw new Error('This library was made by a newer version of RDS Moodboard Studio. Please update the app.')
     const d = await zip.readJson<LibData>('library.json')
+    const palettesIn = z.array(z.object({ id: z.string().max(100), name: z.string().max(500), colors_json: z.string().max(100_000), theme: z.string().max(200).default(''), created_at: z.string().max(100) })).safeParse(d?.palettes ?? [])
+    if (!palettesIn.success || (d.brandKit != null && typeof d.brandKit !== 'string')) throw new Error('This library file is damaged.')
     const { added, reused } = await mergeAssets(db, paths, zip, d.assets)
     let palettes = 0
     const pst = db.prepare('INSERT OR IGNORE INTO palettes (id,name,colors_json,theme,is_preset,created_at) VALUES (@id,@name,@colors_json,@theme,0,@created_at)')
-    for (const p of d.palettes) palettes += pst.run(p).changes
+    for (const p of palettesIn.data) palettes += pst.run(p).changes
     let brandKit = false
     if (d.brandKit && !db.prepare("SELECT 1 FROM brand_kit WHERE id='default'").get()) {
       db.prepare("INSERT INTO brand_kit (id,data_json,updated_at) VALUES ('default',?,?)").run(d.brandKit, nowIso()); brandKit = true

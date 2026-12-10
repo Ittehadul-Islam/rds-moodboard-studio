@@ -1,12 +1,12 @@
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, powerMonitor, protocol, session, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { openContext, openDataDir } from './bootstrap'
 import { createHandlers, isWriteChannel } from './ipc/handlers'
 import type { AppContext } from './context'
-import { copyDataFolder, refreshLock, releaseLock, writeConfig, resolveInside } from './storage/dataFolder'
+import { copyDataFolder, refreshLock, stillHoldsLock, releaseLock, writeConfig, resolveInside } from './storage/dataFolder'
 import type { AppInfo } from '@shared/ipc'
 import { exportProject, importProject, isRdsFile, fileExists } from './backup/rdsmood'
 import { exportLibrary, importLibrary } from './backup/rdslib'
@@ -76,13 +76,26 @@ function startLockRefresh(): void {
   lockTimer = setInterval(() => {
     let r: ReturnType<typeof refreshLock>
     try { r = refreshLock(ctx.paths.lock) } catch { return } // shared drive briefly unreachable → try again next tick
-    if (r.ok) return
-    // another PC took the folder over (this PC slept or lost the network for > 2 min): stop writing at once
-    if (lockTimer) clearInterval(lockTimer)
-    ctx.readOnly = true
-    ctx.lockHeldBy = r.heldBy.host === os.hostname() ? 'another window on this PC' : r.heldBy.host
-    mainWindow?.webContents.send('app:readOnly', { heldBy: ctx.lockHeldBy })
+    if (!r.ok) loseLock(r.heldBy)
   }, 30_000)
+}
+
+/** Another PC took the folder over (this PC slept or lost the network for > 2 min): stop writing at once. */
+function loseLock(heldBy: { host: string }): void {
+  if (lockTimer) clearInterval(lockTimer)
+  ctx.readOnly = true
+  ctx.lockHeldBy = heldBy.host === os.hostname() ? 'another window on this PC' : heldBy.host
+  mainWindow?.webContents.send('app:readOnly', { heldBy: ctx.lockHeldBy })
+}
+
+let lastLockCheck = 0
+/** Before a write: confirm (one small read, at most every 5 s) that this PC still holds the lock. */
+function checkLockBeforeWrite(): void {
+  if (ctx.readOnly || Date.now() - lastLockCheck < 5000) return
+  lastLockCheck = Date.now()
+  let r: ReturnType<typeof stillHoldsLock>
+  try { r = stillHoldsLock(ctx.paths.lock) } catch { return }
+  if (!r.ok) loseLock(r.heldBy)
 }
 
 /** Files the user picked in an export save dialog; export:write only accepts these. */
@@ -161,6 +174,7 @@ function registerIpc(): void {
   }
   const handlers = (): ReturnType<typeof createHandlers> => createHandlers(ctx)
   ipcMain.handle('rds', async (_e, channel: string, ...args: unknown[]) => {
+    if (isWriteChannel(channel)) checkLockBeforeWrite()
     if (ctx.readOnly && isWriteChannel(channel)) throw new Error('Data folder is open on another PC — read-only mode')
     const h = (handlers() as Record<string, ((...a: unknown[]) => unknown) | undefined>)[channel] ?? (electronHandlers[channel] as ((...a: unknown[]) => unknown) | undefined)
     if (!h) throw new Error(`Unknown IPC channel: ${channel}`)
@@ -207,6 +221,8 @@ else {
     registerProtocol()
     registerIpc()
     startLockRefresh()
+    // after sleep, check the lock before the renderer's next autosave reaches the shared drive
+    powerMonitor.on('resume', () => { lastLockCheck = 0; checkLockBeforeWrite() })
     createWindow()
   })
   app.on('window-all-closed', () => app.quit())

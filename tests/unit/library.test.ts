@@ -27,6 +27,15 @@ function img(name: string, content = name, over: Partial<ProcessedImage> = {}): 
 }
 
 describe('library import', () => {
+  it('refuses renderer-supplied segments that escape the library and non-image source files', () => {
+    const r = importProcessed(db, paths, [img('a.png')], { segment: '../../ESCAPED' as never, category: 'x' })
+    expect(r.created).toHaveLength(0)
+    expect(r.failed[0]!.error).toMatch(/Unknown library segment/)
+    expect(fs.existsSync(path.join(paths.root, '..', 'ESCAPED'))).toBe(false)
+    const secret = path.join(paths.root, 'secret.txt'); fs.writeFileSync(secret, 'x')
+    const r2 = importProcessed(db, paths, [{ ...img('s.png'), bytes: undefined, sourcePath: secret }], { segment: 'decor', category: 'vase' })
+    expect(r2.failed[0]!.error).toMatch(/Only image files/)
+  })
   it('imports, writes renditions, dedupes by hash, reports failures', () => {
     const r = importProcessed(db, paths, [img('sofa_modern.png'), img('b.jpg', 'B'), img('dup.png', 'sofa_modern.png'), img('bad.gif'), img('zero.png', 'z', { width: 0 }), img('huge.png', 'h', { width: 40000 })],
       { segment: 'furniture', category: 'sofa', style: 'Modern' })

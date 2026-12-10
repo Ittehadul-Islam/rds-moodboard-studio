@@ -31,6 +31,8 @@ const AssetSchema = z.object({
   hidden: z.boolean(), lastUsedAt: z.string().nullable(), createdAt: z.string(), updatedAt: z.string()
 }) satisfies z.ZodType<Asset>
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
+const WIN_RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i // device names on Windows
+const safeId = (id: string): boolean => SAFE_ID.test(id) && !WIN_RESERVED.test(id)
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg'])
 const imgExt = (rel: string): string => { const e = path.extname(safeRel(rel)).toLowerCase(); if (!IMAGE_EXT.has(e)) throw new Error(`Unsupported file type in archive: ${rel}`); return e }
 /** Insert archive rows, keeping only columns the table really has (archive keys are never trusted as SQL). */
@@ -85,32 +87,40 @@ export async function exportProject(db: DB, paths: DataPaths, projectId: string,
 }
 
 /** Bring archived assets into the library: same id or same file hash → reuse, otherwise copy files under a fresh id. */
-export async function mergeAssets(db: DB, paths: DataPaths, zip: Awaited<ReturnType<typeof openZip>>, incoming: Asset[]): Promise<{ map: Map<string, string>; added: number; reused: number; addedIds: string[] }> {
+export async function mergeAssets(db: DB, paths: DataPaths, zip: Awaited<ReturnType<typeof openZip>>, incoming: unknown): Promise<{ map: Map<string, string>; added: number; reused: number; addedIds: string[] }> {
+  if (!Array.isArray(incoming)) throw new Error('This archive is damaged (asset list).')
   const map = new Map<string, string>()
-  const addedIds: string[] = []
-  let reused = 0
   const dest = (base: string, rel: string): string => { const f = resolveInside(base, rel); if (!f) throw new Error(`Unsafe path in archive: ${rel}`); return f }
-  for (const a of incoming) {
-    const asset = AssetSchema.parse(a) // archive content is untrusted: shape + types
-    const same = (SAFE_ID.test(asset.id) ? getAsset(db, asset.id) : null) ?? (asset.sha256 ? findBySha(db, asset.sha256) : null)
-    if (same) { map.set(asset.id, same.id); reused++; continue }
-    // keep the id when it is a normal id so brand kits / other PCs stay in sync; never let it shape a path otherwise
-    const id = SAFE_ID.test(asset.id) ? asset.id : newId()
+  // 1) validate everything first — a bad row refuses the whole archive before anything is written
+  const plan = incoming.map((raw) => {
+    const asset = AssetSchema.parse(raw)
+    const id = safeId(asset.id) ? asset.id : newId() // keep normal ids so brand kits / other PCs stay in sync
     const fileRel = `${asset.segment}/${id}${imgExt(asset.fileRel)}`
     const thumbRel = `${id}${imgExt(asset.thumbRel)}`
     const previewRel = asset.previewRel ? `${id}-p${imgExt(asset.previewRel)}` : ''
-    const src = `files/library/${safeRel(asset.fileRel)}`
-    if (!zip.has(src)) continue // broken archive entry → leave the reference missing (shown as "Missing image")
-    await zip.extract(src, dest(paths.library, fileRel))
-    const th = `files/thumbs/${safeRel(asset.thumbRel)}`
-    if (zip.has(th)) await zip.extract(th, dest(paths.thumbs, thumbRel))
-    if (previewRel) { const pv = `files/thumbs/${safeRel(asset.previewRel)}`; if (zip.has(pv)) await zip.extract(pv, dest(paths.thumbs, previewRel)) }
-    insertAsset(db, { ...asset, id, fileRel, thumbRel, previewRel, favorite: false, lastUsedAt: null, updatedAt: nowIso() })
-    map.set(asset.id, id); addedIds.push(id)
+    return { asset, id, fileRel, thumbRel, previewRel, src: `files/library/${safeRel(asset.fileRel)}`, th: `files/thumbs/${safeRel(asset.thumbRel)}`, pv: asset.previewRel ? `files/thumbs/${safeRel(asset.previewRel)}` : '' }
+  })
+  // 2) copy files + rows; on any failure remove what this call added
+  const addedIds: string[] = []
+  let reused = 0
+  try {
+    for (const p of plan) {
+      const { asset, id } = p
+      const same = (safeId(asset.id) ? getAsset(db, asset.id) : null) ?? (asset.sha256 ? findBySha(db, asset.sha256) : null)
+      if (same) { map.set(asset.id, same.id); reused++; continue }
+      if (!zip.has(p.src)) continue // broken archive entry → leave the reference missing (shown as "Missing image")
+      await zip.extract(p.src, dest(paths.library, p.fileRel))
+      if (zip.has(p.th)) await zip.extract(p.th, dest(paths.thumbs, p.thumbRel))
+      if (p.pv && zip.has(p.pv)) await zip.extract(p.pv, dest(paths.thumbs, p.previewRel))
+      insertAsset(db, { ...asset, id, fileRel: p.fileRel, thumbRel: p.thumbRel, previewRel: p.previewRel, favorite: false, lastUsedAt: null, updatedAt: nowIso() })
+      map.set(asset.id, id); addedIds.push(id)
+    }
+  } catch (e) {
+    for (const id of addedIds) deleteAsset(db, paths, id)
+    throw e
   }
   return { map, added: addedIds.length, reused, addedIds }
 }
-
 
 /** Import a .rdsmood. If the project already exists here, it comes in as a copy with new ids ("… (imported)"). */
 export async function importProject(db: DB, paths: DataPaths, file: string): Promise<ImportProjectResult> {

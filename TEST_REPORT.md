@@ -5,7 +5,7 @@ Run on 2026-12-10 in a Linux CI-style VM (xvfb, software rendering) with `npm ru
 | Gate | Result |
 |---|---|
 | 1. ESLint (`--max-warnings=0`) + TypeScript strict (main, renderer, tests) | 0 errors, 0 warnings |
-| 2. Unit tests (Vitest, under Electron's Node so better-sqlite3 matches) | **110 passed**, 15 files |
+| 2. Unit tests (Vitest, under Electron's Node so better-sqlite3 matches) | **117 passed**, 15 files |
 | 2. Coverage on core modules (`npm run test:cov`: DB, library, backup, storage, IPC, shared, stores) | **96.9 % lines**, 94.0 % functions, 86.8 % branches |
 | 3. E2E (Playwright for Electron) | **11 passed**, 1.4 min |
 | 4. Export validators | All 5 formats pass, in tests and in the app after every export |

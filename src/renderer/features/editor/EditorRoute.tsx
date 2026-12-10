@@ -23,7 +23,7 @@ export function EditorRoute({ boardId, projectId }: { boardId: string; projectId
       const { scene, error } = parseScene(b.sceneJson)
       if (error) {
         // keep the original, unreadable content as a version before anything can overwrite it
-        await api('versions:create', b.id, 'Before repair (could not be read)').catch(() => null)
+        await api('versions:create', b.id, 'Before repair (could not be read)', { skipIfSame: true }).catch(() => null)
         toast.error('This moodboard could not be read fully', scene.elements.length ? 'Unreadable items were left out. The original is kept in version history.' : 'A blank page was opened. The original is kept in version history.')
       }
       await Promise.all([ensureFonts(), loadBoardAssets(scene)])

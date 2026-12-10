@@ -50,29 +50,53 @@ export const LOCK_STALE_MS = 2 * 60_000 // lock refreshed every 30s; older = cra
 
 export type LockResult = { ok: true } | { ok: false; heldBy: LockInfo }
 
-const readLock = (lockFile: string): LockInfo | null => { try { return JSON.parse(fs.readFileSync(lockFile, 'utf8')) as LockInfo } catch { return null } }
+const readRaw = (f: string): string | null => { try { return fs.readFileSync(f, 'utf8') } catch { return null } }
+const parseLock = (raw: string | null): LockInfo | null => { try { const l = JSON.parse(raw ?? '') as LockInfo; return l && typeof l.host === 'string' ? l : null } catch { return null } }
+const readLock = (lockFile: string): LockInfo | null => parseLock(readRaw(lockFile))
 const isMine = (h: LockInfo | null, me: LockInfo): boolean => !!h && h.host === me.host && h.pid === me.pid
+const UNKNOWN_HOLDER: LockInfo = { host: 'another PC', pid: 0, at: '' }
 const createExclusive = (lockFile: string, me: LockInfo): boolean => {
   try { const fd = fs.openSync(lockFile, 'wx'); try { fs.writeSync(fd, JSON.stringify(me)) } finally { fs.closeSync(fd) } return true }
   catch (e) { if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false; throw e }
 }
+/** Replace the lock's content atomically (temp file + rename), so readers never see a truncated file. */
+const writeAtomic = (lockFile: string, me: LockInfo): void => {
+  const tmp = `${lockFile}.${me.host}-${me.pid}.tmp`
+  fs.writeFileSync(tmp, JSON.stringify(me))
+  fs.renameSync(tmp, lockFile)
+}
+/**
+ * "Now" on the file server's clock: touch a probe file next to the lock and read its mtime. Comparing the lock's
+ * mtime with this keeps every PC on the same clock, whatever their own clocks say.
+ */
+export function serverNow(lockFile: string): number {
+  const probe = `${lockFile}.probe-${os.hostname()}-${process.pid}`
+  try { fs.writeFileSync(probe, ''); const t = fs.statSync(probe).mtimeMs; fs.rmSync(probe, { force: true }); return t } catch { return Date.now() }
+}
 
 /**
  * Take the single-writer lock. Creation is exclusive (`wx`), so two PCs starting together cannot both win.
- * Staleness is judged by the lock file's modification time (set by the file server, refreshed every 30 s),
- * not by the clock written inside it, so PCs with different clocks agree. A stale lock is taken over by an
- * atomic rename-aside followed by another exclusive create — only one PC can win that race too.
+ * Staleness: the lock's mtime (refreshed every 30 s) compared with the file server's own clock (`serverNow`).
+ * A lock that cannot be read yet (being written) but is fresh counts as held. A stale lock is renamed aside;
+ * if what was moved is not the stale lock we inspected (someone re-took it meanwhile), it is put back.
  */
-export function acquireLock(lockFile: string, now = Date.now(), me: LockInfo = { host: os.hostname(), pid: process.pid, at: new Date(now).toISOString() }): LockResult {
+export function acquireLock(lockFile: string, now?: number, me: LockInfo = { host: os.hostname(), pid: process.pid, at: new Date().toISOString() }): LockResult {
   for (let attempt = 0; attempt < 3; attempt++) {
     if (createExclusive(lockFile, me)) return { ok: true }
-    const held = readLock(lockFile)
-    if (isMine(held, me)) { fs.writeFileSync(lockFile, JSON.stringify(me)); return { ok: true } }
+    const raw = readRaw(lockFile)
+    const held = parseLock(raw)
+    if (isMine(held, me)) { writeAtomic(lockFile, me); return { ok: true } }
     let mtime: number
     try { mtime = fs.statSync(lockFile).mtimeMs } catch { continue } // vanished meanwhile → retry create
-    if (held && now - mtime < LOCK_STALE_MS) return { ok: false, heldBy: held }
+    if ((now ?? serverNow(lockFile)) - mtime < LOCK_STALE_MS) return { ok: false, heldBy: held ?? UNKNOWN_HOLDER }
     const aside = `${lockFile}.stale-${me.host}-${me.pid}`
-    try { fs.renameSync(lockFile, aside); fs.rmSync(aside, { force: true }) } catch { /* someone else took it over first */ }
+    try { fs.renameSync(lockFile, aside) } catch { continue } // someone else moved it first
+    if (readRaw(aside) !== raw) { // we moved a fresh lock another PC had just created → give it back
+      try { if (!fs.existsSync(lockFile)) fs.renameSync(aside, lockFile) } catch { /* ignore */ }
+      fs.rmSync(aside, { force: true })
+      return { ok: false, heldBy: readLock(lockFile) ?? UNKNOWN_HOLDER }
+    }
+    fs.rmSync(aside, { force: true })
   }
   const held = readLock(lockFile)
   return held && !isMine(held, me) ? { ok: false, heldBy: held } : { ok: true }
@@ -80,11 +104,19 @@ export function acquireLock(lockFile: string, now = Date.now(), me: LockInfo = {
 
 /** Refresh a lock this process holds. Returns ok:false if another PC has taken it over (e.g. after this PC slept). */
 export function refreshLock(lockFile: string, me: LockInfo = { host: os.hostname(), pid: process.pid, at: new Date().toISOString() }): LockResult {
-  const held = readLock(lockFile)
+  const raw = readRaw(lockFile)
+  const held = parseLock(raw)
   if (held && !isMine(held, me)) return { ok: false, heldBy: held }
-  if (!held) return acquireLock(lockFile, Date.now(), me) // lock file was removed: re-take it exclusively
-  fs.writeFileSync(lockFile, JSON.stringify(me)) // bumps mtime
+  if (raw === null) return acquireLock(lockFile, undefined, me) // lock file was removed: re-take it exclusively
+  if (!held) return { ok: false, heldBy: UNKNOWN_HOLDER } // being rewritten by someone else right now
+  writeAtomic(lockFile, me) // bumps mtime
   return { ok: true }
+}
+
+/** Cheap check (one read) that this process still holds the lock; used before writes. */
+export function stillHoldsLock(lockFile: string): LockResult {
+  const held = readLock(lockFile)
+  return held && !isMine(held, { host: os.hostname(), pid: process.pid, at: '' }) ? { ok: false, heldBy: held } : { ok: true }
 }
 
 export function releaseLock(lockFile: string): void {

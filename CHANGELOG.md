@@ -69,3 +69,8 @@
 - Data safety: unreadable boards are preserved as a version; restoring a board restores its parents; saves are queued and flushed on close; "Move data" also moves crash-recovery files.
 - Memory: image cache has a pixel budget and drops old versions of replaced images.
 - Docs: README saving/version-history wording corrected; coverage now includes backup, storage and IPC code.
+
+### QA round 2 fixes
+- Shared-drive lock judged on the file server's clock, atomic refresh, safe stale takeover; re-checked before writes and after sleep.
+- Library import validates segment and source file from the renderer; archives validated fully before writing, size-capped, and rolled back on failure.
+- Repeatedly opening a damaged board no longer pushes out older versions.

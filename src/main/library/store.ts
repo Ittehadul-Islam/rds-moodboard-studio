@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import type { DB } from '../db/connection'
+import { SEGMENTS } from '@shared/scene'
 import type { Asset, FolderScanRow, ImportResult, ImportTarget, ProcessedImage } from '@shared/library'
 import { isImageFile, mapPath, nameFromFile } from '@shared/folderMapper'
 import { resolveInside, type DataPaths } from '../storage/dataFolder'
@@ -34,12 +35,17 @@ function validate(p: ProcessedImage): void {
 }
 
 function writeRenditions(paths: DataPaths, id: string, segment: string, p: ProcessedImage): { fileRel: string; thumbRel: string; previewRel: string } {
+  // arguments come from the renderer: never let them shape a path or read a non-image file
+  if (!(SEGMENTS as readonly string[]).includes(segment)) throw new Error(`Unknown library segment “${segment}”`)
   const ext = p.ext.toLowerCase() === '.jpeg' ? '.jpg' : p.ext.toLowerCase()
+  if (!EXT_MIME[ext]) throw new Error(`Unsupported file type “${ext}”`)
+  if (p.sourcePath && (!EXT_MIME[path.extname(p.sourcePath).toLowerCase()] || !path.isAbsolute(p.sourcePath))) throw new Error('Only image files can be imported')
   const fileRel = `${segment}/${id}${ext}`
   fs.mkdirSync(path.join(paths.library, segment), { recursive: true })
   const dest = path.join(paths.library, fileRel)
   if (p.bytes) fs.writeFileSync(dest, p.bytes)
   else if (p.sourcePath) {
+    if (fs.statSync(p.sourcePath).size > MAX_FILE_BYTES) throw new Error('File is too large (max 200 MB)')
     const src = fs.readFileSync(p.sourcePath)
     if (sha256(src) !== p.sha256) throw new Error('File changed while importing')
     fs.writeFileSync(dest, src)

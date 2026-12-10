@@ -72,7 +72,7 @@ export function createHandlers(ctx: AppContext): Handlers {
     },
 
     'versions:list': (bid) => boards.listVersions(db(), bid),
-    'versions:create': (bid, label) => boards.createVersion(db(), bid, label),
+    'versions:create': (bid, label, opts) => boards.createVersion(db(), bid, label, opts),
     'versions:restore': (vid) => boards.restoreVersion(db(), vid),
 
     'trash:list': () => trash.listTrash(db()),

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { acquireLock, refreshLock, copyDataFolder, dataPaths, ensureDataFolder, LOCK_STALE_MS, readConfig, releaseLock, writeConfig } from '@main/storage/dataFolder'
+import { acquireLock, refreshLock, serverNow, stillHoldsLock, copyDataFolder, dataPaths, ensureDataFolder, LOCK_STALE_MS, readConfig, releaseLock, writeConfig } from '@main/storage/dataFolder'
 import { clearJournal, pendingRecoveries, readJournal, writeJournal } from '@main/storage/recovery'
 import { openContext } from '@main/bootstrap'
 import { createHandlers, isWriteChannel } from '@main/ipc/handlers'
@@ -48,6 +48,21 @@ describe('data folder', () => {
     expect(r.ok).toBe(false)
     expect(!r.ok && r.heldBy.host).toBe('PC-B')
     expect(fs.readdirSync(path.dirname(lock)).filter((f) => f.includes('.stale-'))).toEqual([])
+  })
+
+  it('lock: a fresh but half-written lock counts as held; a local clock far ahead cannot steal a live lock', () => {
+    const lock = dataPaths(tmpDir()).lock
+    fs.writeFileSync(lock, '') // another PC between create and write
+    const r = acquireLock(lock)
+    expect(r.ok).toBe(false)
+    expect(fs.readFileSync(lock, 'utf8')).toBe('')
+    // live lock of PC-B; this PC's clock is 3 min ahead — default staleness uses the file server's clock
+    fs.writeFileSync(lock, JSON.stringify({ host: 'PC-B', pid: 2, at: new Date().toISOString() }))
+    expect(serverNow(lock) - fs.statSync(lock).mtimeMs).toBeLessThan(LOCK_STALE_MS)
+    expect(acquireLock(lock).ok).toBe(false)
+    expect(refreshLock(lock).ok).toBe(false)
+    expect(stillHoldsLock(lock).ok).toBe(false)
+    expect(fs.readdirSync(path.dirname(lock)).filter((f) => /\.(probe|tmp|stale)/.test(f))).toEqual([])
   })
 
   it('copies a data folder and refuses to overwrite an existing DB', () => {
