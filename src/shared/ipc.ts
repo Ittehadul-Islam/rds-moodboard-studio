@@ -77,6 +77,10 @@ export interface IpcContract {
   'assets:listDir': (dir: string) => string[]
   'dialog:openImages': (multi: boolean) => string[]
   'dialog:openFolder': () => string | null
+  /** Save dialog for an export; remembers the last folder. */
+  'export:chooseFile': (defaultName: string, ext: string) => string | null
+  'export:write': (filePath: string, bytes: Uint8Array) => { path: string; size: number }
+  'app:showItemInFolder': (p: string) => void
 
   'palettes:list': () => Palette[]
   'palettes:save': (p: { id?: string; name: string; colors: string[]; theme?: string }) => Palette

@@ -26,12 +26,12 @@ export function ensureDataFolder(root: string): DataPaths {
 }
 
 // ---- pointer config (always local, in Electron userData) ----
-export interface AppConfig { dataDir: string; onboardingDone?: boolean; theme?: 'light' | 'dark' | 'system' }
+export interface AppConfig { dataDir: string; onboardingDone?: boolean; theme?: 'light' | 'dark' | 'system'; lastExportDir?: string }
 
 export function readConfig(configFile: string, defaultDataDir: string): AppConfig {
   try {
     const raw = JSON.parse(fs.readFileSync(configFile, 'utf8')) as Partial<AppConfig>
-    return { dataDir: raw.dataDir || defaultDataDir, onboardingDone: raw.onboardingDone ?? false, theme: raw.theme ?? 'system' }
+    return { dataDir: raw.dataDir || defaultDataDir, onboardingDone: raw.onboardingDone ?? false, theme: raw.theme ?? 'system', lastExportDir: raw.lastExportDir }
   } catch {
     return { dataDir: defaultDataDir, onboardingDone: false, theme: 'system' }
   }

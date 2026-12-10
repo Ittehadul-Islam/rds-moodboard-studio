@@ -1,3 +1,4 @@
+import { layerGroups } from '@shared/layers'
 import { useMemo, useState } from 'react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -11,11 +12,7 @@ import { cn } from '@renderer/lib/utils'
 const KIND_ICON: Record<BoardElement['kind'], React.ReactNode> = { image: <ImageIcon />, text: <Type />, shape: <Shapes />, swatch: <Palette />, ornament: <Sparkles /> }
 
 /** Layer groups exactly as they will appear as PSD folders / PPTX groups: one per segment, ordered by top-most element. */
-export function layerGroups(elements: BoardElement[]): { segment: Segment; items: BoardElement[] }[] {
-  const map = new Map<Segment, { top: number; items: BoardElement[] }>()
-  elements.forEach((e, i) => { const g = map.get(e.segment) ?? { top: -1, items: [] }; g.top = Math.max(g.top, i); g.items.push(e); map.set(e.segment, g) })
-  return [...map.entries()].sort((a, b) => b[1].top - a[1].top).map(([segment, g]) => ({ segment, items: [...g.items].reverse() }))
-}
+export { layerGroups }
 
 function LayerRow({ el, selected }: { el: BoardElement; selected: boolean }): React.JSX.Element {
   const { select, toggleHidden, toggleLock, update } = useBoard()

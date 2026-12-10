@@ -13,7 +13,10 @@ export interface TemplateDef { id: string; name: string; description: string; bu
 
 /** Space kept free at the page bottom for the brand title block / footer. */
 export const BOTTOM_RESERVE = 22
-const TPL = 'tpl:' // name prefix for template-generated statics (so re-applying replaces them)
+/** id prefix for template-generated statics (so re-applying a template replaces them) */
+export const TPL_PREFIX = 'tpl-'
+export const isTemplateStatic = (e: { id: string }): boolean => e.id.startsWith(TPL_PREFIX)
+const tid = (): string => `${TPL_PREFIX}${nanoid(8)}`
 
 export function roleAccepts(role: SlotRole, el: ImageElement): boolean {
   const [seg = el.segment, cat = '', sub = ''] = el.meta.category ? el.meta.category.split('/') : [el.segment]
@@ -44,15 +47,15 @@ const ROLE_ORDER: SlotRole[] = ['logo', 'hero', 'ceiling', 'fabric', 'flooring',
 // ---------- building blocks ----------
 type B = { x: number; y: number; w: number; h: number }
 const heading = (text: string, b: B, t: ThemeDef, align: TextElement['align'] = 'left', size = 4.2): TextElement =>
-  makeText({ name: `${TPL}${text}`, text, x: b.x, y: b.y, w: b.w, h: b.h, fontFamily: t.fonts.title, fontSize: size, fontStyle: 'normal', align, letterSpacing: size * 0.18, color: t.ink, segment: 'text' })
+  makeText({ id: tid(), name: `${text}`, text, x: b.x, y: b.y, w: b.w, h: b.h, fontFamily: t.fonts.title, fontSize: size, fontStyle: 'normal', align, letterSpacing: size * 0.18, color: t.ink, segment: 'text' })
 const title = (text: string, b: B, t: ThemeDef, size: number, align: TextElement['align'] = 'left'): TextElement =>
-  makeText({ name: `${TPL}Title`, text, x: b.x, y: b.y, w: b.w, h: b.h, fontFamily: t.fonts.title, fontSize: size, fontStyle: 'bold', align, letterSpacing: size * 0.04, color: t.ink })
+  makeText({ id: tid(), name: `Title`, text, x: b.x, y: b.y, w: b.w, h: b.h, fontFamily: t.fonts.title, fontSize: size, fontStyle: 'bold', align, letterSpacing: size * 0.04, color: t.ink })
 const script = (text: string, b: B, t: ThemeDef, size: number, align: TextElement['align'] = 'left'): TextElement =>
-  makeText({ name: `${TPL}Subtitle`, text, x: b.x, y: b.y, w: b.w, h: b.h, fontFamily: t.fonts.script, fontSize: size, align, color: t.accent })
+  makeText({ id: tid(), name: `Subtitle`, text, x: b.x, y: b.y, w: b.w, h: b.h, fontFamily: t.fonts.script, fontSize: size, align, color: t.accent })
 const body = (text: string, b: B, t: ThemeDef, size = 3.3, align: TextElement['align'] = 'left'): TextElement =>
-  makeText({ name: `${TPL}Description`, text, x: b.x, y: b.y, w: b.w, h: b.h, fontFamily: t.fonts.body, fontSize: size, align, lineHeight: 1.5, color: t.ink })
-const panel = (b: B, fill: string, name = 'Panel'): BoardElement => makeShape('rect', { name: `${TPL}${name}`, ...b, fill, segment: 'background' })
-const divider = (key: string, b: B, color: string): BoardElement => makeOrnament(key, { name: `${TPL}Divider`, ...b, color })
+  makeText({ id: tid(), name: `Description`, text, x: b.x, y: b.y, w: b.w, h: b.h, fontFamily: t.fonts.body, fontSize: size, align, lineHeight: 1.5, color: t.ink })
+const panel = (b: B, fill: string, name = 'Panel'): BoardElement => makeShape('rect', { id: tid(), name: `${name}`, ...b, fill, segment: 'background' })
+const divider = (key: string, b: B, color: string): BoardElement => makeOrnament(key, { id: tid(), name: `Divider`, ...b, color })
 const grid = (b: B, cols: number, rows: number, gap: number, role: SlotRole, extra: Partial<Slot> = {}): Slot[] => {
   const cw = (b.w - gap * (cols - 1)) / cols, rh = (b.h - gap * (rows - 1)) / rows
   return Array.from({ length: cols * rows }, (_, i) => ({ role, x: b.x + (i % cols) * (cw + gap), y: b.y + Math.floor(i / cols) * (rh + gap), w: cw, h: rh, ...extra }))
@@ -80,7 +83,7 @@ export const TEMPLATES: TemplateDef[] = [
         heading('FURNITURE', F(0.36, 0.14, 0.3, 0.02), t),
         heading('WALL TREATMENT', F(0.36, 0.47, 0.3, 0.02), t), heading('CEILING', F(0.72, 0.47, 0.28, 0.02), t),
         heading('FLOORING', F(0.36, 0.71, 0.3, 0.02), t), heading('MATERIALS', F(0.6, 0.71, 0.2, 0.02), t), heading('DECOR & DETAILS', F(0.81, 0.71, 0.19, 0.02), t, 'left', 3.6),
-        makeOrnament('deco-fan', { name: `${TPL}Motif`, ...F(0.86, 0, 0.14, 0.07), color: t.accent }),
+        makeOrnament('deco-fan', { id: tid(), name: `Motif`, ...F(0.86, 0, 0.14, 0.07), color: t.accent }),
         divider('deco-border', F(0.12, 0.965, 0.76, 0.035), t.accent),
         script('Bold shapes\nLuxurious materials\nElegant spaces', F(0, 0.88, 0.3, 0.08), t, 5)
       ]
@@ -110,15 +113,15 @@ export const TEMPLATES: TemplateDef[] = [
         divider('flourish', F(0.08, 0.385, 0.27, 0.02), t.accent),
         heading('MATERIALS & TEXTURES', F(0, 0.425, 0.47, 0.02), t, 'center'),
         heading('KEY ELEMENTS', F(0.5, 0.425, 0.5, 0.02), t, 'center'),
-        makeShape('line', { name: `${TPL}Rule`, ...F(0.485, 0.425, 0.002, 0.18), fill: t.accent, h: 0.3 }),
+        makeShape('line', { id: tid(), name: `Rule`, ...F(0.485, 0.425, 0.002, 0.18), fill: t.accent, h: 0.3 }),
         panel(F(0.81, 0.66, 0.19, 0.2), shade(t.background, -0.05), 'Quote panel'),
-        makeOrnament('quote', { name: `${TPL}Quote mark`, ...F(0.87, 0.68, 0.07, 0.03), color: t.accent }),
+        makeOrnament('quote', { id: tid(), name: `Quote mark`, ...F(0.87, 0.68, 0.07, 0.03), color: t.accent }),
         body('Design is not just what it looks like and feels like. Design is how it works.', F(0.83, 0.72, 0.15, 0.12), t, 3.6, 'center'),
         heading('STYLE', F(0, 0.885, 0.18, 0.02), t, 'center'), body(`${ti.style || t.name}\nwith a touch of\nContemporary Luxury`, F(0, 0.91, 0.18, 0.07), t, 3.4, 'center'),
         heading('FINISHES', F(0.2, 0.885, 0.42, 0.02), t, 'center'), heading('AMBIENCE', F(0.66, 0.885, 0.34, 0.02), t, 'center'),
-        makeOrnament('sunburst', { name: `${TPL}Ambience icon`, ...F(0.69, 0.915, 0.05, 0.035), color: t.accent }), body('WARM LIGHTING', F(0.66, 0.955, 0.11, 0.02), t, 2.4, 'center'),
-        makeOrnament('corner', { name: `${TPL}Ambience icon`, ...F(0.8, 0.915, 0.05, 0.035), color: t.accent }), body('LAYERED TEXTURES', F(0.77, 0.955, 0.11, 0.02), t, 2.4, 'center'),
-        makeOrnament('leaf', { name: `${TPL}Ambience icon`, ...F(0.9, 0.915, 0.08, 0.035), color: t.accent }), body('REFINED DETAILS', F(0.88, 0.955, 0.12, 0.02), t, 2.4, 'center')
+        makeOrnament('sunburst', { id: tid(), name: `Ambience icon`, ...F(0.69, 0.915, 0.05, 0.035), color: t.accent }), body('WARM LIGHTING', F(0.66, 0.955, 0.11, 0.02), t, 2.4, 'center'),
+        makeOrnament('corner', { id: tid(), name: `Ambience icon`, ...F(0.8, 0.915, 0.05, 0.035), color: t.accent }), body('LAYERED TEXTURES', F(0.77, 0.955, 0.11, 0.02), t, 2.4, 'center'),
+        makeOrnament('leaf', { id: tid(), name: `Ambience icon`, ...F(0.9, 0.915, 0.08, 0.035), color: t.accent }), body('REFINED DETAILS', F(0.88, 0.955, 0.12, 0.02), t, 2.4, 'center')
       ]
       const slots: Slot[] = [
         { role: 'hero', ...F(0.45, 0, 0.55, 0.41) },
@@ -170,7 +173,7 @@ export const TEMPLATES: TemplateDef[] = [
       const s: BoardElement[] = [
         title((ti.space || ti.style || t.name).toUpperCase(), F(0, 0, 0.7, 0.05), t, 12),
         heading([ti.style || t.name, ti.project].filter(Boolean).join('  ·  ').toUpperCase(), F(0, 0.055, 0.7, 0.02), t, 'left', 3.2),
-        makeShape('line', { name: `${TPL}Rule`, ...F(0, 0.085, 1, 0.001), fill: t.ink, h: 0.25 })
+        makeShape('line', { id: tid(), name: `Rule`, ...F(0, 0.085, 1, 0.001), fill: t.ink, h: 0.25 })
       ]
       const slots: Slot[] = [
         { role: 'hero', ...F(0, 0.1, 0.655, 0.36) }, ...grid(F(0.675, 0.1, 0.325, 0.36), 1, 2, 4, 'materials', { label: true }),
@@ -208,7 +211,7 @@ export const TEMPLATES: TemplateDef[] = [
       const { F } = frame(o)
       const s: BoardElement[] = [
         panel(F(0, 0.39, 1, 0.07), t.ink, 'Title band'),
-        makeText({ name: `${TPL}Title`, text: [(ti.style || t.name).toUpperCase(), ti.space?.toUpperCase()].filter(Boolean).join('  ·  '), ...F(0.03, 0.405, 0.94, 0.04), fontFamily: t.fonts.title, fontSize: 9, fontStyle: 'bold', letterSpacing: 1, color: t.background, align: 'center' }),
+        makeText({ id: tid(), name: `Title`, text: [(ti.style || t.name).toUpperCase(), ti.space?.toUpperCase()].filter(Boolean).join('  ·  '), ...F(0.03, 0.405, 0.94, 0.04), fontFamily: t.fonts.title, fontSize: 9, fontStyle: 'bold', letterSpacing: 1, color: t.background, align: 'center' }),
         heading('MATERIALS & FINISHES', F(0, 0.48, 0.5, 0.02), t), heading('FURNITURE', F(0, 0.64, 0.5, 0.02), t), heading('LIGHTING & DECOR', F(0, 0.8, 0.5, 0.02), t)
       ]
       const slots: Slot[] = [
@@ -253,7 +256,7 @@ export interface ArrangeResult { scene: Scene; placed: number; unplaced: string[
  */
 export function applyTemplate(scene: Scene, tpl: TemplateDef, theme: ThemeDef, aspectOf: (assetId: string) => number | null, opts: { paletteFromTheme?: boolean } = {}): ArrangeResult {
   const L = tpl.build(scene.orientation, theme, scene.title)
-  const keep = scene.elements.filter((e) => !e.name.startsWith(TPL))
+  const keep = scene.elements.filter((e) => !isTemplateStatic(e))
   const images = keep.filter((e): e is ImageElement => e.kind === 'image' && e.segment !== 'logo' && !e.locked)
   const assigned = new Map<string, ImageElement>()
   const emptySlots: Slot[] = []

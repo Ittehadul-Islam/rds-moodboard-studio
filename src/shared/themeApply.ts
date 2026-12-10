@@ -14,7 +14,7 @@ export function applyFonts(scene: Scene, t: ThemeDef): Scene {
   return {
     ...scene,
     elements: scene.elements.map((e) => {
-      if (e.kind !== 'text' || e.name.startsWith('tpl:') || e.id.startsWith('brand-')) return e
+      if (e.kind !== 'text' || e.id.startsWith('tpl-') || e.id.startsWith('brand-')) return e
       const fontFamily = SCRIPT_FONTS.has(e.fontFamily) ? t.fonts.script : e.fontSize >= 8 ? t.fonts.title : t.fonts.body
       return { ...e, fontFamily }
     })
@@ -68,7 +68,7 @@ export function fillSlots(scene: Scene, fills: { slot: Slot; asset: Asset }[]): 
   const els = fills.map(({ slot, asset: a }) => fitIntoSlot(
     makeImage(a.id, a.name, a.segment, { meta: emptyMeta({ code: a.code, supplier: a.supplier, finish: a.finish, category: [a.segment, a.category, a.subcategory].filter(Boolean).join('/'), colorTemp: (a.attrs.colorTemp ?? '') as never }) }),
     slot, a.width && a.height ? a.width / a.height : null))
-  const firstFront = scene.elements.findIndex((e) => e.name.startsWith('tpl:') && e.segment !== 'background')
+  const firstFront = scene.elements.findIndex((e) => e.id.startsWith('tpl-') && e.segment !== 'background')
   const at = firstFront < 0 ? scene.elements.length : firstFront
   return { ...scene, elements: [...scene.elements.slice(0, at), ...els, ...scene.elements.slice(at)] }
 }

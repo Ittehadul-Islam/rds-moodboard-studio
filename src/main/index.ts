@@ -1,4 +1,5 @@
 import path from 'node:path'
+import fs from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { openContext, openDataDir } from './bootstrap'
@@ -43,6 +44,21 @@ function startLockRefresh(): void {
 function registerIpc(): void {
   const electronHandlers: Record<string, (...a: never[]) => unknown> = {
     'app:openPath': (p: string) => { void shell.openPath(p) },
+    'app:showItemInFolder': (p: string) => { shell.showItemInFolder(p) },
+    'export:chooseFile': async (defaultName: string, ext: string): Promise<string | null> => {
+      const dir = ctx.config.lastExportDir && fs.existsSync(ctx.config.lastExportDir) ? ctx.config.lastExportDir : app.getPath('documents')
+      const r = await dialog.showSaveDialog(mainWindow!, { title: 'Export moodboard', defaultPath: path.join(dir, `${defaultName}.${ext}`), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
+      if (r.canceled || !r.filePath) return null
+      const file = path.extname(r.filePath) ? r.filePath : `${r.filePath}.${ext}`
+      ctx.config.lastExportDir = path.dirname(file); writeConfig(ctx.configFile, ctx.config)
+      return file
+    },
+    'export:write': async (filePath: string, bytes: Uint8Array): Promise<{ path: string; size: number }> => {
+      const tmp = `${filePath}.part`
+      await fs.promises.writeFile(tmp, bytes)
+      await fs.promises.rename(tmp, filePath)
+      return { path: filePath, size: bytes.byteLength }
+    },
     'dialog:openImages': async (multi: boolean): Promise<string[]> => {
       const r = await dialog.showOpenDialog(mainWindow!, { title: 'Import images', properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }] })
       return r.canceled ? [] : r.filePaths

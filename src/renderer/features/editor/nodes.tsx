@@ -1,5 +1,5 @@
 import { labelWidth, swatchFont } from '@shared/elements'
-import { memo } from 'react'
+import { createContext, memo, useContext } from 'react'
 import { Circle, Ellipse, Group, Image as KImage, Line, Path, Rect, Text } from 'react-konva'
 import type Konva from 'konva'
 import type { BoardElement, ImageElement, OrnamentElement, ShapeElement, SwatchElement, TextElement } from '@shared/scene'
@@ -7,9 +7,12 @@ import { archPath, coverCrop } from '@shared/geometry'
 import { ornamentByKey } from '@shared/ornaments'
 import { withFallback } from '@shared/fonts'
 import { TEMP_COLOR, type ColorTemp } from '@shared/lighting'
-import { previewUrl } from '@shared/library'
+import { assetUrl, previewUrl } from '@shared/library'
 import { useAssets } from '@renderer/stores/assetStore'
 import { useImage } from '@renderer/lib/images'
+
+/** Export renders use the original image files (D-19); the editor uses 1600 px previews. */
+export const RenderCtx = createContext<{ full: boolean }>({ full: false })
 
 export interface NodeHandlers {
   onMouseDown?: (e: Konva.KonvaEventObject<MouseEvent>, el: BoardElement) => void
@@ -44,7 +47,8 @@ const toCrop = (r: { x: number; y: number; w: number; h: number }): { x: number;
 
 function ImageNode({ el }: { el: ImageElement }): React.JSX.Element {
   const asset = useAssets((s) => s.byId[el.assetId])
-  const { img, status } = useImage(asset ? previewUrl(asset) : null)
+  const { full } = useContext(RenderCtx)
+  const { img, status } = useImage(asset ? (full ? assetUrl(asset) : previewUrl(asset)) : null)
   const clip = maskClip(el)
   const temp = el.meta.colorTemp as ColorTemp | ''
   return (
@@ -59,7 +63,7 @@ function ImageNode({ el }: { el: ImageElement }): React.JSX.Element {
           <KImage image={img} width={el.w} height={el.h} crop={toCrop(coverCrop(img.naturalWidth, img.naturalHeight, el.w, el.h, el.crop))} perfectDrawEnabled={false} {...shadowProps(el)} />
         ) : (
           <>
-            <Rect width={el.w} height={el.h} fill={status === 'error' ? '#efe6e3' : '#eee7dd'} stroke={status === 'error' ? '#a4392c' : '#d9cfc2'} strokeWidth={0.4} dash={status === 'error' ? [2, 1.5] : undefined} />
+            <Rect name={status === 'loading' ? 'img-pending' : undefined} width={el.w} height={el.h} fill={status === 'error' ? '#efe6e3' : '#eee7dd'} stroke={status === 'error' ? '#a4392c' : '#d9cfc2'} strokeWidth={0.4} dash={status === 'error' ? [2, 1.5] : undefined} />
             {status === 'error' ? <Text width={el.w} height={el.h} align="center" verticalAlign="middle" text={`Missing image\n${el.name}`} fontSize={Math.min(4, el.w / 10)} fill="#a4392c" fontFamily={withFallback('Montserrat')} /> : null}
           </>
         )}
@@ -71,7 +75,7 @@ function ImageNode({ el }: { el: ImageElement }): React.JSX.Element {
         </Group>
       ) : null}
       {el.label.visible ? (
-        <Text y={el.h + 1.4} x={(el.w - labelWidth(el.w, el.label.width)) / 2} width={labelWidth(el.w, el.label.width)} align="center" listening={false} text={el.label.uppercase ? el.name.toUpperCase() : el.name}
+        <Text name="label" y={el.h + 1.4} x={(el.w - labelWidth(el.w, el.label.width)) / 2} width={labelWidth(el.w, el.label.width)} align="center" listening={false} text={el.label.uppercase ? el.name.toUpperCase() : el.name}
           fontSize={el.label.fontSize} fill={el.label.color} fontFamily={withFallback(el.label.fontFamily)} letterSpacing={el.label.fontSize * 0.08} wrap="word" ellipsis />
       ) : null}
     </>
@@ -79,7 +83,7 @@ function ImageNode({ el }: { el: ImageElement }): React.JSX.Element {
 }
 
 function TextNode({ el }: { el: TextElement }): React.JSX.Element {
-  return <Text width={el.w} height={el.h} text={el.text} fontFamily={withFallback(el.fontFamily)} fontSize={el.fontSize} fontStyle={fontStyleOf(el.fontStyle)}
+  return <Text name="text" width={el.w} height={el.h} text={el.text} fontFamily={withFallback(el.fontFamily)} fontSize={el.fontSize} fontStyle={fontStyleOf(el.fontStyle)}
     align={el.align} fill={el.color} letterSpacing={el.letterSpacing} lineHeight={el.lineHeight} wrap="word" {...shadowProps(el)} />
 }
 
@@ -98,7 +102,7 @@ function SwatchNode({ el }: { el: SwatchElement }): React.JSX.Element {
       {el.shape === 'circle'
         ? <Ellipse x={el.w / 2} y={el.h / 2} radiusX={el.w / 2} radiusY={el.h / 2} fill={el.color} stroke="#00000018" strokeWidth={0.25} {...shadowProps(el)} />
         : <Rect width={el.w} height={el.h} fill={el.color} stroke="#00000018" strokeWidth={0.25} {...shadowProps(el)} />}
-      {label ? <Text y={el.h + 1.6} x={-4} width={el.w + 8} align="center" text={label} fontSize={swatchFont(el.w)} lineHeight={1.35} letterSpacing={0.15} fill="#4a4038" fontFamily="Montserrat" listening={false} /> : null}
+      {label ? <Text name="label" y={el.h + 1.6} x={-4} width={el.w + 8} align="center" text={label} fontSize={swatchFont(el.w)} lineHeight={1.35} letterSpacing={0.15} fill="#4a4038" fontFamily="Montserrat" listening={false} /> : null}
     </>
   )
 }

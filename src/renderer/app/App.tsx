@@ -4,6 +4,7 @@ import { useUi } from '@renderer/stores/uiStore'
 import { api } from '@renderer/lib/api'
 import { Toaster } from '@renderer/components/ui/toast'
 import { ConfirmHost } from '@renderer/components/ui/confirm'
+import { ExportDialog } from '@renderer/features/export/ExportDialog'
 import { Dashboard } from '@renderer/features/dashboard/Dashboard'
 import { ProjectView } from '@renderer/features/projects/ProjectView'
 import { TrashView } from '@renderer/features/trash/TrashView'
@@ -42,6 +43,7 @@ export function App(): React.JSX.Element {
       </div>
       <RecoveryPrompt />
       <ConfirmHost />
+      <ExportDialog />
       <Toaster />
     </Tooltip.Provider>
   )

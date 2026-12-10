@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './styles.css'
 import { App } from './app/App'
 import { wireLibrary } from './features/library/wireEditor'
+import { wireExport } from './features/export/wireExport'
 
 wireLibrary()
+wireExport()
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 

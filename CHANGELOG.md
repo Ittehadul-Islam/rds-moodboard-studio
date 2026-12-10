@@ -39,3 +39,11 @@
 - Office Brand Kit in Settings: logo upload (PNG/JPG/SVG), 6 position presets, width, office name, title block fields, footer, watermark, brand font/accent; applied to new boards by default.
 - Title block editor in page properties stays in sync with the branding text; apply / re-apply / remove brand kit; re-applied on orientation change.
 - Item labels in template slots use the slot width so long names stay readable.
+
+### M5 — Exports and validators
+- Export dialog (editor toolbar and project header): PDF, PNG, JPEG, PSD, PPTX; progress bar, success toast, validation summary, "Open folder".
+- PDF: A3 pages, vector text with embedded fonts, 300 DPI images; whole-project PDF (mixed portrait/landscape).
+- PNG/JPEG: 3508 × 4961 px (A3 @ 300 DPI), JPEG quality slider.
+- PSD: one layer per item named after the item, folders per segment (Materials sub-folders per category), editable text layers.
+- PPTX: A3 slides, native text boxes, shapes and palette swatches, images as pictures, every object named.
+- Automatic validators after every export: PDF page size/count, PNG/JPEG pixel size, PSD re-read (canvas, layers, folders), PPTX unzip (slide size, object count).

@@ -44,7 +44,7 @@ test('brand kit, theme suggestions, templates with auto-arrange, title block', a
   expect(s.templateId).toBe('modern-natural')
   const ids = new Set(s.elements.map((e) => e.id))
   for (const e of suggested) expect(ids.has(e.id)).toBe(true)
-  expect(s.elements.filter((e) => e.name.startsWith('tpl:') && e.kind === 'text').some((e) => e.kind === 'text' && e.text === 'Elegance')).toBe(true)
+  expect(s.elements.filter((e) => e.id.startsWith('tpl-') && e.kind === 'text').some((e) => e.kind === 'text' && e.text === 'Elegance')).toBe(true)
   // one undo reverts the whole template
   await page.keyboard.press('Control+z')
   expect((await scene(page)).templateId).toBe('art-deco-collage')

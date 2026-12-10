@@ -83,7 +83,7 @@ describe('templates', () => {
     const sw = once.elements.find((e) => e.kind === 'swatch')!
     if (sw.kind === 'swatch') sw.color = '#123456'
     const twice = applyTemplate(once, templateById('minimal-grid')!, deco, () => 1).scene
-    const statics = twice.elements.filter((e) => e.name.startsWith('tpl:'))
+    const statics = twice.elements.filter((e) => e.id.startsWith('tpl-'))
     expect(statics.length).toBe(templateById('minimal-grid')!.build('portrait', deco, {}).statics.length)
     expect(twice.elements.some((e) => e.kind === 'swatch' && e.color === '#123456')).toBe(true)
     const fromTheme = applyTemplate(once, tpl, deco, () => 1, { paletteFromTheme: true }).scene
@@ -132,7 +132,7 @@ describe('theme apply', async () => {
     const s = emptyScene(); s.elements = [makeText({ text: 'Big', fontSize: 12, fontFamily: 'Montserrat' }), makeText({ text: 'sig', fontFamily: 'Great Vibes', fontSize: 4 }), makeText({ text: 'small', fontSize: 3, fontFamily: 'Playfair Display' })]
     const r = applyTheme(s, jap, ALL_THEME_PARTS, () => 1)
     expect(r.scene.title.style).toBe('Japandi'); expect(r.scene.templateId).toBe('japandi-split'); expect(r.scene.background).toBe(jap.background)
-    const texts = r.scene.elements.filter((e) => e.kind === 'text' && !e.name.startsWith('tpl:'))
+    const texts = r.scene.elements.filter((e) => e.kind === 'text' && !e.id.startsWith('tpl-'))
     expect(texts.map((t) => (t.kind === 'text' ? t.fontFamily : ''))).toEqual([jap.fonts.title, jap.fonts.script, jap.fonts.body])
     expect(r.emptySlots.length).toBeGreaterThan(0)
   })
@@ -165,7 +165,7 @@ describe('theme apply', async () => {
     const asset = { id: 'a1', name: 'Oak', segment: 'materials', category: 'wood', subcategory: 'oak', code: '', supplier: '', finish: '', width: 100, height: 100, attrs: {} } as never
     const filled = fillSlots(r.scene, [{ slot: plan[0]!.slot, asset }])
     const idx = filled.elements.findIndex((e) => e.kind === 'image')
-    const firstText = filled.elements.findIndex((e) => e.name.startsWith('tpl:') && e.segment !== 'background')
+    const firstText = filled.elements.findIndex((e) => e.id.startsWith('tpl-') && e.segment !== 'background')
     expect(idx).toBeGreaterThanOrEqual(0); expect(idx).toBeLessThan(firstText)
   })
 })
