@@ -20,7 +20,7 @@ type Handlers = { [C in Channel]?: (...args: Parameters<IpcContract[C]>) => Retu
 
 const WRITE_PREFIXES = ['projects:create', 'projects:update', 'projects:duplicate', 'projects:archive', 'spaces:create', 'spaces:update',
   'boards:create', 'boards:save', 'boards:duplicate', 'boards:recover', 'versions:create', 'versions:restore', 'trash:',
-  'assets:import', 'assets:update', 'assets:replace', 'assets:delete', 'assets:markUsed', 'palettes:save', 'palettes:delete', 'brand:save']
+  'assets:import', 'assets:update', 'assets:replace', 'assets:delete', 'assets:markUsed', 'palettes:save', 'palettes:delete', 'brand:save', 'backup:importProject', 'library:importLib']
 
 export function isWriteChannel(ch: string): boolean {
   return WRITE_PREFIXES.some((p) => ch.startsWith(p))

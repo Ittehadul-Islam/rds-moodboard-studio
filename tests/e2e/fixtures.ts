@@ -5,12 +5,12 @@ import path from 'node:path'
 
 export interface AppHandle { app: ElectronApplication; page: Page; userData: string; dataDir: string }
 
-export async function launchApp(dirs?: { userData: string; dataDir: string }): Promise<AppHandle> {
+export async function launchApp(dirs?: { userData: string; dataDir: string }, extraArgs: string[] = []): Promise<AppHandle> {
   const root = dirs ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'rds-e2e-'))
   const userData = dirs?.userData ?? path.join(root!, 'user')
   const dataDir = dirs?.dataDir ?? path.join(root!, 'data')
   const app = await electron.launch({
-    args: [path.join(process.cwd(), 'out/main/index.js'), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    args: [path.join(process.cwd(), 'out/main/index.js'), ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...extraArgs],
     env: { ...process.env, RDS_USER_DATA: userData, RDS_DATA_DIR: dataDir, RDS_E2E: '1', ELECTRON_ENABLE_LOGGING: '1' }
   })
   const page = await app.firstWindow()

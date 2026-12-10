@@ -47,3 +47,9 @@
 - PSD: one layer per item named after the item, folders per segment (Materials sub-folders per category), editable text layers.
 - PPTX: A3 slides, native text boxes, shapes and palette swatches, images as pictures, every object named.
 - Automatic validators after every export: PDF page size/count, PNG/JPEG pixel size, PSD re-read (canvas, layers, folders), PPTX unzip (slide size, object count).
+
+### M6 — Presentation mode, backup and library sync
+- Fullscreen presentation across a project's moodboards (cover slide, arrow keys, Home/End, Esc), from the project header or the editor.
+- Project backup/share as one `.rdsmood` file (boards, versions, images); import from the dashboard, as a copy if the project already exists.
+- Library export/import as `.rdslib` (imported items, saved palettes, brand kit), duplicates skipped by file hash.
+- Double-click a `.rdsmood` / `.rdslib` in Explorer to import it.

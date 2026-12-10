@@ -1,3 +1,5 @@
+export interface ImportProjectResult { projectId: string; name: string; boards: number; assetsAdded: number; assetsReused: number; renamed: boolean }
+export interface ImportLibraryResult { added: number; duplicates: number; palettes: number; brandKit: boolean }
 import type { BrandKit } from './brand'
 import type {
   Board, BoardInput, BoardMeta, BoardStatus, BoardVersion, HistoryEntry, Project, ProjectFilter, ProjectInput,
@@ -81,6 +83,12 @@ export interface IpcContract {
   'export:chooseFile': (defaultName: string, ext: string) => string | null
   'export:write': (filePath: string, bytes: Uint8Array) => { path: string; size: number }
   'app:showItemInFolder': (p: string) => void
+  /** A .rdsmood/.rdslib the app was opened with (double-click in Explorer), once. */
+  'app:takeOpenFile': () => string | null
+  'backup:exportProject': (projectId: string) => { path: string; boards: number; assets: number; missing: string[] } | null
+  'backup:importProject': (filePath?: string) => ImportProjectResult | null
+  'library:exportLib': () => { path: string; assets: number; missing: string[] } | null
+  'library:importLib': (filePath?: string) => ImportLibraryResult | null
 
   'palettes:list': () => Palette[]
   'palettes:save': (p: { id?: string; name: string; colors: string[]; theme?: string }) => Palette
@@ -97,6 +105,7 @@ export type Result<C extends Channel> = ReturnType<IpcContract[C]>
 export interface IpcEvents {
   'export:progress': { jobId: string; pct: number; stage: string }
   'library:changed': { reason: string }
+  'app:openFile': { path: string }
 }
 
 export interface RdsBridge {

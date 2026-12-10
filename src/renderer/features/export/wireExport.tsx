@@ -1,4 +1,4 @@
-import { FileDown } from 'lucide-react'
+import { FileDown, MonitorPlay } from 'lucide-react'
 import { editorExtensions } from '@renderer/features/editor/extensions'
 import { Button } from '@renderer/components/ui/button'
 import { useUi } from '@renderer/stores/uiStore'
@@ -11,6 +11,10 @@ export function wireExport(): void {
   editorExtensions.toolbarRight = (board, canvas) => (
     <>
       {prev?.(board, canvas)}
+      <Button size="sm" variant="ghost" data-testid="present-open" title="Present (fullscreen)" onClick={() => {
+        const r = useUi.getState().route
+        if (r.name === 'editor') useUi.getState().navigate({ name: 'present', projectId: r.projectId, startBoardId: board.id })
+      }}><MonitorPlay />Present</Button>
       <Button size="sm" variant="primary" data-testid="export-open" onClick={() => {
         const r = useUi.getState().route
         if (r.name !== 'editor') return

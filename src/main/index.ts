@@ -7,6 +7,14 @@ import { createHandlers, isWriteChannel } from './ipc/handlers'
 import type { AppContext } from './context'
 import { acquireLock, copyDataFolder, releaseLock, writeConfig } from './storage/dataFolder'
 import type { AppInfo } from '@shared/ipc'
+import { exportProject, importProject, isRdsFile, fileExists } from './backup/rdsmood'
+import { exportLibrary, importLibrary } from './backup/rdslib'
+import { getProject } from './db/repos/projects'
+import { safeFileName } from '@shared/export/types'
+
+/** A .rdsmood / .rdslib passed on the command line (Explorer double-click / file association). */
+const fileFromArgv = (argv: string[]): string | null => argv.slice(1).find((a) => isRdsFile(a) && fileExists(a)) ?? null
+let pendingOpenFile: string | null = fileFromArgv(process.argv)
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'rds-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
@@ -45,6 +53,33 @@ function registerIpc(): void {
   const electronHandlers: Record<string, (...a: never[]) => unknown> = {
     'app:openPath': (p: string) => { void shell.openPath(p) },
     'app:showItemInFolder': (p: string) => { shell.showItemInFolder(p) },
+    'app:takeOpenFile': () => { const f = pendingOpenFile; pendingOpenFile = null; return f },
+    'backup:exportProject': async (projectId: string) => {
+      const p = getProject(ctx.db, projectId)
+      if (!p) throw new Error('Project not found')
+      const r = await dialog.showSaveDialog(mainWindow!, { title: 'Back up project', defaultPath: path.join(app.getPath('documents'), `${safeFileName(p.name)}.rdsmood`), filters: [{ name: 'RDS project', extensions: ['rdsmood'] }] })
+      if (r.canceled || !r.filePath) return null
+      return { path: r.filePath, ...(await exportProject(ctx.db, ctx.paths, projectId, r.filePath, app.getVersion())) }
+    },
+    'backup:importProject': async (filePath?: string) => {
+      const f = filePath ?? (await dialog.showOpenDialog(mainWindow!, { title: 'Import project', properties: ['openFile'], filters: [{ name: 'RDS project', extensions: ['rdsmood'] }] })).filePaths[0]
+      if (!f) return null
+      const r = await importProject(ctx.db, ctx.paths, f)
+      mainWindow?.webContents.send('library:changed', { reason: 'import' })
+      return r
+    },
+    'library:exportLib': async () => {
+      const r = await dialog.showSaveDialog(mainWindow!, { title: 'Export library', defaultPath: path.join(app.getPath('documents'), 'Office library.rdslib'), filters: [{ name: 'RDS library', extensions: ['rdslib'] }] })
+      if (r.canceled || !r.filePath) return null
+      return { path: r.filePath, ...(await exportLibrary(ctx.db, ctx.paths, r.filePath, app.getVersion())) }
+    },
+    'library:importLib': async (filePath?: string) => {
+      const f = filePath ?? (await dialog.showOpenDialog(mainWindow!, { title: 'Import library', properties: ['openFile'], filters: [{ name: 'RDS library', extensions: ['rdslib'] }] })).filePaths[0]
+      if (!f) return null
+      const r = await importLibrary(ctx.db, ctx.paths, f)
+      mainWindow?.webContents.send('library:changed', { reason: 'import' })
+      return r
+    },
     'export:chooseFile': async (defaultName: string, ext: string): Promise<string | null> => {
       const dir = ctx.config.lastExportDir && fs.existsSync(ctx.config.lastExportDir) ? ctx.config.lastExportDir : app.getPath('documents')
       const r = await dialog.showSaveDialog(mainWindow!, { title: 'Export moodboard', defaultPath: path.join(dir, `${defaultName}.${ext}`), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
@@ -109,7 +144,13 @@ function registerProtocol(): void {
 const gotLock = process.env.RDS_E2E ? true : app.requestSingleInstanceLock()
 if (!gotLock) app.quit()
 else {
-  app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus() } })
+  app.on('second-instance', (_e, argv) => {
+    if (!mainWindow) return
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+    const f = fileFromArgv(argv)
+    if (f) mainWindow.webContents.send('app:openFile', { path: f })
+  })
   void app.whenReady().then(() => {
     ctx = openContext({
       userDataDir: app.getPath('userData'),

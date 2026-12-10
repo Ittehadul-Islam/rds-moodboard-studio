@@ -5,6 +5,8 @@ import { api } from '@renderer/lib/api'
 import { Toaster } from '@renderer/components/ui/toast'
 import { ConfirmHost } from '@renderer/components/ui/confirm'
 import { ExportDialog } from '@renderer/features/export/ExportDialog'
+import { PresentView } from '@renderer/features/present/PresentView'
+import { handleOpenedFile } from '@renderer/features/backup/backup'
 import { Dashboard } from '@renderer/features/dashboard/Dashboard'
 import { ProjectView } from '@renderer/features/projects/ProjectView'
 import { TrashView } from '@renderer/features/trash/TrashView'
@@ -25,6 +27,12 @@ export function App(): React.JSX.Element {
       setDark(i.theme === 'dark' || (i.theme === 'system' && mq.matches))
     })
   }, [setInfo, setDark])
+  // .rdsmood / .rdslib opened from Explorer
+  useEffect(() => {
+    if (!info) return
+    void api('app:takeOpenFile').then((f) => { if (f) void handleOpenedFile(f) })
+    return window.rds.on('app:openFile', ({ path }) => { void handleOpenedFile(path) })
+  }, [info])
 
   if (!info) return <div className="grid h-full place-items-center font-display text-3xl text-ink-3">RDS Moodboard Studio</div>
 
@@ -39,6 +47,7 @@ export function App(): React.JSX.Element {
           {route.name === 'library' && <LibraryManager />}
           {route.name === 'trash' && <TrashView />}
           {route.name === 'settings' && <SettingsView />}
+          {route.name === 'present' && <PresentView projectId={route.projectId} startBoardId={route.startBoardId} />}
         </ErrorBoundary></div>
       </div>
       <RecoveryPrompt />

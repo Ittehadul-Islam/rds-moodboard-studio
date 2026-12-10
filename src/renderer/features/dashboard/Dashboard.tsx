@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Archive, ArchiveRestore, Copy, FolderOpen, History, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, Copy, FolderInput, FolderOpen, History, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import type { BoardStatus, ProjectFilter, ProjectSummary } from '@shared/types'
 import { BOARD_STATUSES, THEMES } from '@shared/types'
 import { api, useQuery } from '@renderer/lib/api'
+import { importProjectFile } from '@renderer/features/backup/backup'
 import { useUi } from '@renderer/stores/uiStore'
 import { AppHeader } from '@renderer/app/AppHeader'
 import { Button } from '@renderer/components/ui/button'
@@ -50,7 +51,10 @@ export function Dashboard(): React.JSX.Element {
               <div className="eyebrow">Studio</div>
               <h1 className="font-display text-[44px] font-semibold leading-none tracking-tight">Projects</h1>
             </div>
-            <Button variant="primary" size="lg" data-testid="new-project" disabled={readOnly} onClick={() => setCreating(true)}><Plus />New project</Button>
+            <div className="flex gap-2">
+              <Button size="lg" variant="ghost" data-testid="import-project" disabled={readOnly} onClick={() => void importProjectFile()}><FolderInput />Import project…</Button>
+              <Button variant="primary" size="lg" data-testid="new-project" disabled={readOnly} onClick={() => setCreating(true)}><Plus />New project</Button>
+            </div>
           </div>
 
           <div className="mb-6 flex flex-wrap items-center gap-2">
