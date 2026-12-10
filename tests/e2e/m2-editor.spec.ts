@@ -5,6 +5,7 @@ test('editor core: add elements, edit, undo/redo, nudge, group, layers, autosave
   const { page } = rds
   await page.setViewportSize({ width: 1600, height: 1000 })
   await createProjectWithBoard(page)
+  await page.getByTestId('sec-elements').getByRole('button').first().click()
 
   await page.getByTestId('text-preset-0').click()
   await page.getByTestId('text-preset-4').click() // Bangla

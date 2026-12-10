@@ -3,6 +3,10 @@ import type {
   ProjectSummary, Space, SpaceInput, TrashItem
 } from './types'
 import type { Orientation } from './units'
+import type { Asset, AssetMetaPatch, AssetPage, AssetQuery, FolderScanRow, ImportResult, ImportTarget, ProcessedImage } from './library'
+import type { Palette } from './palette'
+
+export interface AssetUsage { boardId: string; boardName: string; projectName: string }
 
 export interface AppInfo {
   version: string
@@ -57,6 +61,25 @@ export interface IpcContract {
   'trash:deleteForever': (kind: TrashItem['entityType'], id: string) => void
 
   'history:list': (limit: number) => HistoryEntry[]
+
+  'assets:list': (q: AssetQuery) => AssetPage
+  'assets:getMany': (ids: string[]) => Asset[]
+  'assets:readFile': (absPath: string) => { bytes: Uint8Array; fileName: string; ext: string; mime: string }
+  'assets:import': (items: ProcessedImage[], target: ImportTarget, opts?: { allowDuplicates?: boolean }) => ImportResult
+  'assets:update': (id: string, patch: AssetMetaPatch) => Asset
+  'assets:replace': (id: string, item: ProcessedImage) => Asset
+  'assets:delete': (id: string) => boolean
+  'assets:usage': (id: string) => AssetUsage[]
+  'assets:markUsed': (ids: string[]) => void
+  'assets:scanFolder': (root: string) => { rows: FolderScanRow[]; truncated: boolean }
+  'assets:counts': (segment: Asset['segment']) => Record<string, number>
+  'assets:listDir': (dir: string) => string[]
+  'dialog:openImages': (multi: boolean) => string[]
+  'dialog:openFolder': () => string | null
+
+  'palettes:list': () => Palette[]
+  'palettes:save': (p: { id?: string; name: string; colors: string[]; theme?: string }) => Palette
+  'palettes:delete': (id: string) => void
 }
 
 export type Channel = keyof IpcContract

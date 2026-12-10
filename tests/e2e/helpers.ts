@@ -21,3 +21,37 @@ export async function createProjectWithBoard(page: Page, name = 'E2E Project'): 
   await page.getByTestId('new-board').click()
   await page.getByTestId('editor').waitFor()
 }
+
+import type { ElectronApplication } from '@playwright/test'
+import path from 'node:path'
+export const FIX = (...p: string[]): string => path.join(process.cwd(), 'tests/fixtures', ...p)
+
+/** Make the next native open-file/folder dialog return these paths. */
+export async function mockOpenDialog(app: ElectronApplication, paths: string[]): Promise<void> {
+  await app.evaluate(({ dialog }, ps) => {
+    dialog.showOpenDialog = (async () => ({ canceled: ps.length === 0, filePaths: ps })) as typeof dialog.showOpenDialog
+  }, paths)
+}
+
+/** Simulate dropping files (as browser File objects) onto an element. */
+export async function dropFiles(page: Page, selector: string, files: { name: string; mime: string; b64: string }[]): Promise<void> {
+  await page.evaluate(({ selector, files }) => {
+    const dt = new DataTransfer()
+    for (const f of files) dt.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name, { type: f.mime }))
+    const el = document.querySelector(selector)!
+    const r = el.getBoundingClientRect()
+    const opts = { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }
+    el.dispatchEvent(new DragEvent('dragover', opts)); el.dispatchEvent(new DragEvent('drop', opts))
+  }, { selector, files })
+}
+
+export async function pasteFile(page: Page, file: { name: string; mime: string; b64: string }): Promise<void> {
+  await page.evaluate((f) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name, { type: f.mime }))
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  }, file)
+}
+
+import fs from 'node:fs'
+export const fileArg = (p: string, mime: string): { name: string; mime: string; b64: string } => ({ name: path.basename(p), mime, b64: fs.readFileSync(p).toString('base64') })

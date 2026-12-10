@@ -6,7 +6,7 @@ import { archPath, coverCrop } from '@shared/geometry'
 import { ornamentByKey } from '@shared/ornaments'
 import { withFallback } from '@shared/fonts'
 import { TEMP_COLOR, type ColorTemp } from '@shared/lighting'
-import { assetUrl } from '@shared/library'
+import { previewUrl } from '@shared/library'
 import { useAssets } from '@renderer/stores/assetStore'
 import { useImage } from '@renderer/lib/images'
 
@@ -43,7 +43,7 @@ const toCrop = (r: { x: number; y: number; w: number; h: number }): { x: number;
 
 function ImageNode({ el }: { el: ImageElement }): React.JSX.Element {
   const asset = useAssets((s) => s.byId[el.assetId])
-  const { img, status } = useImage(asset ? assetUrl(asset) : null)
+  const { img, status } = useImage(asset ? previewUrl(asset) : null)
   const clip = maskClip(el)
   const temp = el.meta.colorTemp as ColorTemp | ''
   return (

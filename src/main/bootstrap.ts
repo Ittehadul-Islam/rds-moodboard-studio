@@ -3,6 +3,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { openDatabase } from './db/connection'
 import { purgeTrash } from './db/repos/trash'
+import { seedPlaceholders } from './library/seed'
 import type { AppContext } from './context'
 import { acquireLock, ensureDataFolder, readConfig } from './storage/dataFolder'
 
@@ -22,7 +23,7 @@ export function openDataDir(base: Pick<AppContext, 'configFile' | 'config' | 've
   const dbExists = fs.existsSync(paths.db)
   const readOnly = !lock.ok && dbExists
   const db = openDatabase(paths.db, { readonly: readOnly })
-  if (!readOnly) purgeTrash(db)
+  if (!readOnly) { purgeTrash(db); seedPlaceholders(db, paths) }
   return {
     ...base, db, paths, readOnly,
     lockHeldBy: lock.ok ? null : `${lock.heldBy.host === os.hostname() ? 'another window on this PC' : lock.heldBy.host}`

@@ -43,6 +43,14 @@ function startLockRefresh(): void {
 function registerIpc(): void {
   const electronHandlers: Record<string, (...a: never[]) => unknown> = {
     'app:openPath': (p: string) => { void shell.openPath(p) },
+    'dialog:openImages': async (multi: boolean): Promise<string[]> => {
+      const r = await dialog.showOpenDialog(mainWindow!, { title: 'Import images', properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }] })
+      return r.canceled ? [] : r.filePaths
+    },
+    'dialog:openFolder': async (): Promise<string | null> => {
+      const r = await dialog.showOpenDialog(mainWindow!, { title: 'Import a folder', properties: ['openDirectory'] })
+      return r.canceled ? null : r.filePaths[0] ?? null
+    },
     'app:chooseDataFolder': async (move: boolean): Promise<AppInfo | null> => {
       const r = await dialog.showOpenDialog(mainWindow!, { title: 'Choose data folder', properties: ['openDirectory', 'createDirectory'] })
       const dir = r.filePaths[0]
@@ -72,7 +80,13 @@ function registerProtocol(): void {
     const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '')
     const full = path.resolve(base, rel)
     if (!full.startsWith(path.resolve(base))) return new Response('Forbidden', { status: 403 })
-    return net.fetch(pathToFileURL(full).toString())
+    return net.fetch(pathToFileURL(full).toString()).then((res) => {
+      const headers = new Headers(res.headers)
+      headers.set('Access-Control-Allow-Origin', '*')
+      if (full.endsWith('.svg')) headers.set('Content-Type', 'image/svg+xml')
+      headers.set('Cache-Control', 'max-age=31536000, immutable')
+      return new Response(res.body, { status: res.status, headers })
+    })
   })
 }
 

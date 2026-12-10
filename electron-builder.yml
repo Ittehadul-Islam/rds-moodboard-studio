@@ -12,8 +12,6 @@ files:
 asarUnpack:
   - resources/**
   - node_modules/better-sqlite3/**
-  - node_modules/sharp/**
-  - node_modules/@img/**
   - node_modules/onnxruntime-node/**
 win:
   icon: build/icon.ico

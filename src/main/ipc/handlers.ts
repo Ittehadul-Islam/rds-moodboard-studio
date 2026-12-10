@@ -8,11 +8,18 @@ import { listHistory } from '../db/repos/history'
 import { clearJournal, pendingRecoveries, readJournal, writeJournal } from '../storage/recovery'
 import { writeConfig } from '../storage/dataFolder'
 import { nowIso } from '../db/util'
+import * as assets from '../db/repos/assets'
+import * as palettes from '../db/repos/palettes'
+import { deleteAsset, importProcessed, readImageFile, replaceImage, scanFolder } from '../library/store'
+import fs from 'node:fs'
+import path from 'node:path'
+import { isImageFile } from '@shared/folderMapper'
 
 type Handlers = { [C in Channel]?: (...args: Parameters<IpcContract[C]>) => ReturnType<IpcContract[C]> }
 
 const WRITE_PREFIXES = ['projects:create', 'projects:update', 'projects:duplicate', 'projects:archive', 'spaces:create', 'spaces:update',
-  'boards:create', 'boards:save', 'boards:duplicate', 'boards:recover', 'versions:create', 'versions:restore', 'trash:']
+  'boards:create', 'boards:save', 'boards:duplicate', 'boards:recover', 'versions:create', 'versions:restore', 'trash:',
+  'assets:import', 'assets:update', 'assets:replace', 'assets:delete', 'assets:markUsed', 'palettes:save', 'palettes:delete']
 
 export function isWriteChannel(ch: string): boolean {
   return WRITE_PREFIXES.some((p) => ch.startsWith(p))
@@ -72,6 +79,24 @@ export function createHandlers(ctx: AppContext): Handlers {
     'trash:restore': (k, id) => trash.restoreFromTrash(db(), k, id),
     'trash:deleteForever': (k, id) => trash.deleteForever(db(), k, id),
 
-    'history:list': (limit) => listHistory(db(), limit)
+    'history:list': (limit) => listHistory(db(), limit),
+
+    'assets:list': (q) => assets.listAssets(db(), q),
+    'assets:getMany': (ids) => assets.getAssets(db(), ids),
+    'assets:readFile': (p) => readImageFile(p),
+    'assets:import': (items, target, opts) => importProcessed(db(), ctx.paths, items, target, opts),
+    'assets:update': (id, patch) => assets.updateAsset(db(), id, patch),
+    'assets:replace': (id, item) => replaceImage(db(), ctx.paths, id, item),
+    'assets:delete': (id) => deleteAsset(db(), ctx.paths, id),
+    'assets:usage': (id) => assets.assetUsage(db(), id),
+    'assets:markUsed': (ids) => assets.markUsed(db(), ids),
+    'assets:scanFolder': (root) => scanFolder(root),
+    'assets:counts': (seg) => assets.categoryCounts(db(), seg),
+    /** Image files directly inside a folder (used when a folder is dropped from Explorer). */
+    'assets:listDir': (dir) => { try { return fs.readdirSync(dir).filter(isImageFile).map((f) => path.join(dir, f)) } catch { return [] } },
+
+    'palettes:list': () => palettes.listPalettes(db()),
+    'palettes:save': (p) => palettes.savePalette(db(), p),
+    'palettes:delete': (id) => palettes.deletePalette(db(), id)
   }
 }

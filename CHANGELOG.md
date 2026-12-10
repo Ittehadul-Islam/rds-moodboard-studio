@@ -20,3 +20,14 @@
 - Align (6 modes) and distribute, group/ungroup, lock, hide, z-order, layers panel grouped by segment with drag reorder and rename.
 - Undo/redo (200 steps, coalesced slider edits), copy/cut/paste/duplicate, arrow nudge (Shift = 10 mm), Ctrl+wheel zoom at cursor, fit, right-click menu, tooltips.
 - Autosave (1.5 s debounce + 10 s interval) with recovery journal and thumbnail; Save version.
+
+### M3 — Asset library, importer, placeholder art, segment pickers
+- Library taxonomy for every required segment (9 material families with sub-filters, 14 furniture types, 8 lighting types with colour temperature, 10 decor types, inspiration, logos).
+- 125 built-in, procedurally drawn placeholder artworks (marble veins, wood grain, fluting, terrazzo, fabric weaves, tiles, glass, handles, panels; vector furniture, lighting and decor).
+- Collapsible sidebar per segment + floating picker: search, category/sub-category/facet filters, favourites, recently used, + Import, Import folder, drag-drop from Explorer, Ctrl+V paste; click or drag to add.
+- Import pipeline: PNG/JPG/WEBP/SVG, single, multi, whole folder; SHA-256 duplicate detection; thumbnails + 1600 px canvas previews made off the UI thread; corrupt/huge/empty files rejected with clear messages; Bangla file names.
+- Library Manager: grid/list, search, filters, favourites, hide samples, hidden items, metadata editor (name, code, supplier, colour, finish, size, tags, price), re-categorise, replace image (updates every board), delete with in-use warning.
+- Folder-tree import with automatic folder→category mapping, preview and bulk fix before confirming.
+- Colour palette tools: HEX/RGB input, eyedropper, extract from image, 16 theme presets, saved custom palettes, HEX label toggle.
+- Lighting colour-temperature tag and warm-glow preview on canvas.
+- DB migration v2 (asset attributes, preview rendition, FTS search index).

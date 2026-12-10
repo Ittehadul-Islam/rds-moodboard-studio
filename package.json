@@ -44,6 +44,7 @@
     "konva": "^10.14.0",
     "lucide-react": "^1.89.0",
     "nanoid": "^6.0.2",
+    "node-vibrant": "^4.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-konva": "^19.3.2",

@@ -53,6 +53,18 @@ CREATE TABLE recent_history (id TEXT PRIMARY KEY, entity_type TEXT NOT NULL, ent
 CREATE INDEX idx_history_at ON recent_history(at);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
 `
+  },
+  {
+    version: 2,
+    name: 'asset-attrs-preview-fts',
+    sql: `
+ALTER TABLE assets ADD COLUMN attrs_json TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE assets ADD COLUMN preview_rel TEXT NOT NULL DEFAULT '';
+DROP TABLE IF EXISTS assets_fts;
+CREATE VIRTUAL TABLE assets_fts USING fts5(asset_id UNINDEXED, name, code, supplier, tags, category, style, tokenize='unicode61 remove_diacritics 2');
+INSERT INTO assets_fts (asset_id, name, code, supplier, tags, category, style)
+  SELECT id, name, code, supplier, tags_json, segment || ' ' || category || ' ' || subcategory, style FROM assets;
+`
   }
 ]
 

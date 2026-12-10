@@ -9,7 +9,9 @@ import { ProjectView } from '@renderer/features/projects/ProjectView'
 import { TrashView } from '@renderer/features/trash/TrashView'
 import { SettingsView } from '@renderer/features/settings/SettingsView'
 import { EditorRoute } from '@renderer/features/editor/EditorRoute'
+import { LibraryManager } from '@renderer/features/library/LibraryManager'
 import { RecoveryPrompt } from './RecoveryPrompt'
+import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import { ReadOnlyBanner } from './ReadOnlyBanner'
 
 export function App(): React.JSX.Element {
@@ -29,13 +31,14 @@ export function App(): React.JSX.Element {
     <Tooltip.Provider>
       <div className="flex h-full flex-col">
         <ReadOnlyBanner />
-        <div className="min-h-0 flex-1">
+        <div className="min-h-0 flex-1"><ErrorBoundary key={JSON.stringify(route)}>
           {route.name === 'dashboard' && <Dashboard />}
           {route.name === 'project' && <ProjectView key={route.projectId} projectId={route.projectId} />}
           {route.name === 'editor' && <EditorRoute key={route.boardId} boardId={route.boardId} projectId={route.projectId} />}
+          {route.name === 'library' && <LibraryManager />}
           {route.name === 'trash' && <TrashView />}
           {route.name === 'settings' && <SettingsView />}
-        </div>
+        </ErrorBoundary></div>
       </div>
       <RecoveryPrompt />
       <ConfirmHost />
